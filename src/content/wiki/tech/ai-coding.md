@@ -97,3 +97,7 @@ Should probably have its own page
 
 * See also [AI tooling wiki page](/wiki/tools/ai/)
 
+## History
+
+Things are changing so fast, everything is history already.
+* [State of tech in 2026](https://newsletter.pragmaticengineer.com/p/the-state-of-the-tech-industry-in) by Gergely Orosz.
