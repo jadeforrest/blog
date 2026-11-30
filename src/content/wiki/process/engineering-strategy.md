@@ -19,3 +19,6 @@ description: Frameworks for developing engineering strategy, including problem-s
 * Step 2 is creating a metric for each of these problems so you’ll know when the problem is solved. This is so important so that you get locked into the problem and not any chosen solutions or approaches.
 * Step 3 is creating the plan to get to these metrics. Based on your experience you know that the only way to get costs down is to relocate the engineering team to another location. You also realize that the fastest way to drive renewal new ARR is making an adjacent new product that highly utilized customers have been clamoring for.
           
+## Also see product strategy
+
+* [See related wiki entry: product strategy](/wiki/product/strategy.md)
