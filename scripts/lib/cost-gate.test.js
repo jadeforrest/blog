@@ -228,7 +228,7 @@ function tempRepo() {
   return { dir, git, commit, write };
 }
 
-test("hook: blocks an edge function commit without Cost, allows it with one", () => {
+test("hook: blocks an edge function commit without Cost, allows it with one [subprocess]", () => {
   const r = tempRepo();
   r.write("README", "x");
   assert.equal(r.commit("init").status, 0);
@@ -240,7 +240,7 @@ test("hook: blocks an edge function commit without Cost, allows it with one", ()
   fs.rmSync(r.dir, { recursive: true, force: true });
 });
 
-test("hook: deleting a cost-sensitive file and renaming one are both seen", () => {
+test("hook: deleting a cost-sensitive file and renaming one are both seen [subprocess]", () => {
   const r = tempRepo();
   r.write("public/robots.txt", "User-agent: *\n");
   assert.equal(r.commit("init\n\nCost: none; test fixture").status, 0);
@@ -249,7 +249,7 @@ test("hook: deleting a cost-sensitive file and renaming one are both seen", () =
   fs.rmSync(r.dir, { recursive: true, force: true });
 });
 
-test("hook: a new runtime dependency is blocked without Cost", () => {
+test("hook: a new runtime dependency is blocked without Cost [subprocess]", () => {
   const r = tempRepo();
   r.write("package.json", JSON.stringify({ dependencies: {} }));
   assert.equal(r.commit("init\n\nCost: none; test fixture").status, 0);
@@ -264,7 +264,7 @@ test("hook: a new runtime dependency is blocked without Cost", () => {
 // ".githooks" from npm's prepare script, but a worktree may set its own
 // absolute path (Claude's desktop worktrees point at the main checkout's
 // .githooks), so check where it resolves rather than the literal value.
-test("this checkout has the cost gate installed", (t) => {
+test("this checkout has the cost gate installed [subprocess]", (t) => {
   const repo = fileURLToDir("../..");
   if (spawnSync("git", ["rev-parse"], { cwd: repo }).status !== 0) return t.skip("not a git checkout");
   const res = spawnSync("git", ["config", "core.hooksPath"], { cwd: repo, encoding: "utf8" });
@@ -273,7 +273,7 @@ test("this checkout has the cost gate installed", (t) => {
   assert.ok(installed, `no cost gate at ${hook}: run \`npm install\` (or \`npm run prepare\`)`);
 });
 
-test("the installed check accepts an absolute hooksPath (worktrees)", () => {
+test("the installed check accepts an absolute hooksPath (worktrees) [subprocess]", () => {
   const r = tempRepo();
   r.git("config", "core.hooksPath", hooks); // absolute, as in a desktop worktree
   const res = spawnSync("git", ["config", "core.hooksPath"], { cwd: r.dir, encoding: "utf8" });

@@ -1,0 +1,102 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation testing for the build/sync/scheduling logic in scripts/lib. Run with `npm run test:mutation` (scripts/mutation/run.sh), never `npx stryker run` directly: run.sh strips credentials, fakes HOME and blocks the network, so a mutant that turns a dry run into a real one cannot push to Kit, post to Bluesky/LinkedIn or hit the Netlify build hook. The Astro site (src/) is out of scope.",
+  "packageManager": "npm",
+  "_testRunner_comment": "node:test has no Stryker plugin. Options were the `command` runner (runs the whole `npm test` per mutant, coverageAnalysis must be 'off', so ~3k mutants x the full suite) and the tap runner, chosen here: node:test files run directly emit TAP, and the tap runner records coverage per test FILE, so a mutant only re-runs the files that reach it. Tradeoff: granularity is the file, not the individual test(), and a failure bails the rest of that file, so per-test kill attribution in the report is per file.",
+  "testRunner": "tap",
+  "_tap_nodeArgs_comment": "Tests that spawn child processes (git repos for the commit hook, the CLIs, a fake `claude`) carry `[subprocess]` in their name and are skipped: they are slow, their kills come without coverage attribution, and a Timeout counts as a kill, so they would inflate scores. `npm test` still runs them.",
+  "tap": {
+    "testFiles": [
+      "scripts/**/*.test.js"
+    ],
+    "nodeArgs": [
+      "--test-reporter=tap",
+      "--test-skip-pattern=\\[subprocess\\]"
+    ]
+  },
+  "reporters": [
+    "html",
+    "json",
+    "clear-text",
+    "progress"
+  ],
+  "htmlReporter": {
+    "fileName": "reports/mutation/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "coverageAnalysis": "perTest",
+  "_incremental_comment": "Reuses verdicts for mutants whose source and covering tests are unchanged, so a full re-run after a small change is cheap; prefer that to `--mutate <file>`, which overwrites mutation.json with a partial score. Delete reports/stryker-incremental.json to force a cold run before quoting a baseline.",
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "_timeoutMS_comment": "Generous on purpose. A Timeout counts as detected, so a tight wall turns survivors into kills.",
+  "timeoutMS": 20000,
+  "thresholds": {
+    "high": 90,
+    "low": 75,
+    "break": null
+  },
+  "_tempDir_comment": "Not under node_modules (test globs ignore node_modules, so a sandbox in there finds no tests). Gitignored.",
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": true,
+  "_ignorePatterns_comment": "Kept out of the sandbox: .env (KIT_API_KEY fallback in kit-api.js, Netlify hook/token), Kit session and backup files, build output, and ~200 MB of images. Tests read the real src/content Markdown, netlify.toml, budgets.json and public/robots.txt/_redirects/_headers, so those stay. tsconfig.json is dropped too: nothing here is TypeScript, and Stryker would otherwise try to rewrite it (needs the typescript package).",
+  "ignorePatterns": [
+    ".env",
+    ".env.*",
+    "*.env",
+    "dist",
+    ".astro",
+    "reports",
+    "coverage",
+    ".claude",
+    "scripts/kit-backups",
+    "scripts/kit-session.json",
+    "scripts/kit-captured-requests.json",
+    "scripts/.kit-email-index.json",
+    "extracted-content",
+    "src/assets",
+    "tsconfig.json",
+    "public/*",
+    "!public/robots.txt",
+    "!public/_redirects",
+    "!public/_headers",
+    "src/content/**/*.jpg",
+    "src/content/**/*.jpeg",
+    "src/content/**/*.png",
+    "src/content/**/*.gif",
+    "src/content/**/*.webp",
+    "src/content/**/*.avif",
+    "src/content/**/*.svg",
+    "src/content/**/*.mp4",
+    "src/content/**/*.pdf"
+  ],
+  "_mutate_comment": "Pure logic in scripts/lib only. kit-push-run.js and kit-sync-run.js are included: they take the Kit client as an injected dependency and hold the dry-run, confirmation and schedule guards worth testing. EXCLUDED: kit-api.js (the Kit HTTP client itself), report-error.js (spawns the report-error CLI), json-state.js (fs read/write adapter), ask-yes-no.js (readline prompt), and every top-level scripts/*.js (CLI entry points doing I/O against Kit, Bluesky, LinkedIn, Netlify, Lighthouse or Playwright; kit-mdx-to-html.js launches Chromium and writes PNGs into public/). Mutants there would grade mock fidelity, not logic.",
+  "mutate": [
+    "scripts/lib/accept.js",
+    "scripts/lib/agent-edge.js",
+    "scripts/lib/agent-markdown.js",
+    "scripts/lib/agent-paths.js",
+    "scripts/lib/availability.js",
+    "scripts/lib/blog-post-day.js",
+    "scripts/lib/budgets.js",
+    "scripts/lib/cost-gate.js",
+    "scripts/lib/extract-content-lib.js",
+    "scripts/lib/frontmatter.js",
+    "scripts/lib/json-ld.js",
+    "scripts/lib/kit-fetch-lib.js",
+    "scripts/lib/kit-post-index.js",
+    "scripts/lib/kit-push-lib.js",
+    "scripts/lib/kit-push-run.js",
+    "scripts/lib/kit-schedule-guard.js",
+    "scripts/lib/kit-sync-run.js",
+    "scripts/lib/perf-budget.js",
+    "scripts/lib/podcast-day.js",
+    "scripts/lib/podcast-feed.js",
+    "scripts/lib/publish-dates.js",
+    "scripts/lib/remark-lcp-image.js",
+    "scripts/lib/spotify-embed.js",
+    "scripts/lib/text-limits.js",
+    "scripts/lib/usage-watch.js"
+  ]
+}

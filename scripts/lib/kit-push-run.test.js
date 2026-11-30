@@ -321,12 +321,12 @@ function cli(script, args) {
   }
 }
 
-test('CLIs: usage errors exit 1', () => {
+test('CLIs: usage errors exit 1 [subprocess]', () => {
   assert.equal(cli('kit-push-email.js', []).code, 1);
   assert.equal(cli('kit-push-sequence.js', ['/nonexistent']).code, 1);
 });
 
-test('CLIs: in-sync files report nothing to push', () => {
+test('CLIs: in-sync files report nothing to push [subprocess]', () => {
   const dir = makeSequence({ '01--a': fm(1) }, { synced: ['01--a'] });
   const seq = cli('kit-push-sequence.js', [dir, '--dry-run']);
   assert.equal(seq.code, 0);
@@ -336,7 +336,7 @@ test('CLIs: in-sync files report nothing to push', () => {
   assert.match(one.out, /Status: in-sync[\s\S]*Nothing to push/);
 });
 
-test('CLIs: a broken file fails the sequence run and the single push', () => {
+test('CLIs: a broken file fails the sequence run and the single push [subprocess]', () => {
   const dir = makeSequence({ '01--a': fm(1) }, { synced: ['01--a'] });
   const file = path.join(dir, '01--a', 'index.md');
   fs.writeFileSync(file, '---\nsubject: no ids\n---\n');

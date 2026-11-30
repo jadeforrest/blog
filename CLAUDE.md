@@ -94,6 +94,64 @@ clipboard for pasting). `node scripts/kit-sync.js [--dry-run] [--publish] [--for
   via BaseLayout's `jsonLd` prop (homepage: Person/Organization/WebSite; posts: BlogPosting).
 - Check locally: `curl -s -H "Accept: text/markdown" https://www.rubick.com/<slug>/`
 
+## Mutation testing (slow pass)
+
+`npm run test:mutation` runs StrykerJS (`stryker.conf.json`) over the pure logic in `scripts/lib`
+(the Astro site is out of scope). Reports go to gitignored `reports/mutation/` (work from
+`mutation.json`); the sandbox is `.stryker-tmp/`. ~16½ min cold; `incremental` makes a re-run
+after a small change cheap, so prefer a plain run over `--mutate <file>` (which overwrites
+`mutation.json` with a partial score). Delete `reports/stryker-incremental.json` for a cold run
+before quoting a number. It is a slow-pass job: run it after merging, never as a commit gate.
+- **Runner**: `@stryker-mutator/tap-runner`. node:test files run directly emit TAP, and the tap
+  runner keeps per-test coverage at test-*file* granularity, so a mutant re-runs only the files
+  that reach it. (The `command` runner can't do per-test coverage and would run the whole suite
+  per mutant.)
+- **Subprocess tests** (git repos for the commit hook, CLI smoke tests, a fake `claude`) carry
+  `[subprocess]` in their test name and are skipped via `--test-skip-pattern`. Tag any new test
+  that spawns a process the same way. `npm test` still runs them.
+- **Never reaches the outside world**: always run through `scripts/mutation/run.sh` (the npm
+  script), not `npx stryker`. It runs with `env -i` (no Kit/Netlify/Bluesky/LinkedIn tokens), a
+  throwaway `HOME`, and `scripts/mutation/net-guard.mjs` preloaded via `NODE_OPTIONS` (also into
+  spawned CLIs) so any non-loopback fetch/http/https request throws. `.env`, Kit session/backup
+  files, build output and images are kept out of the sandbox. Nothing in it pushes or deploys.
+- **Excluded from `mutate`** (see the config comment): `kit-api.js`, `report-error.js`,
+  `json-state.js`, `ask-yes-no.js` (I/O adapters) and every top-level `scripts/*.js` (CLI entry
+  points calling Kit, Bluesky, LinkedIn, Netlify, Lighthouse, Playwright).
+
+**Baseline (cold run, 2026-11-30, 25 files, 3,595 mutants: 81.21% total).** Compare per file,
+never the total across a changed list. Survivors = survived + no coverage.
+
+| File | Score | Survivors | | File | Score | Survivors |
+|---|---|---|---|---|---|---|
+| accept.js | 97.50 | 3 | | kit-push-lib.js | 86.02 | 13 |
+| agent-edge.js | 99.23 | 1 | | kit-push-run.js | 79.53 | 52 |
+| agent-markdown.js | 76.11 | 70 | | kit-schedule-guard.js | 100.00 | 0 |
+| agent-paths.js | 100.00 | 0 | | kit-sync-run.js | 78.34 | 115 |
+| availability.js | 92.31 | 1 | | perf-budget.js | 84.17 | 22 |
+| blog-post-day.js | 87.50 | 9 | | podcast-day.js | 100.00 | 0 |
+| budgets.js | 79.00 | 42 | | podcast-feed.js | 88.89 | 2 |
+| cost-gate.js | 62.69 | 100 | | publish-dates.js | 95.38 | 3 |
+| extract-content-lib.js | 83.92 | 41 | | remark-lcp-image.js | 66.37 | 38 |
+| frontmatter.js | 100.00 | 0 | | spotify-embed.js | 89.61 | 8 |
+| json-ld.js | 100.00 | 0 | | text-limits.js | 53.91 | 59 |
+| kit-fetch-lib.js | 79.91 | 44 | | usage-watch.js | 87.29 | 30 |
+| kit-post-index.js | 84.17 | 22 | | | | |
+
+11 timeouts (agent-markdown 2, extract-content-lib 3, kit-post-index 4, text-limits 2) count as
+kills. 2 errors in text-limits.js: emptying `new Intl.Segmenter('en', ...)` throws at module load.
+
+Notable survivors, not yet fixed:
+- **cost-gate.js**: most `PATH_RULES` regexes (lines 13-23) and the `CODE`/`STYLE`/`PAGES`
+  extension patterns survive anchor/char-class mutations; 13 no-coverage mutants are reached only
+  by the `[subprocess]` hook tests.
+- **text-limits.js**: the abbreviation list (lines 21-25) is barely exercised, and the
+  sentence-boundary regex and abbreviation check (lines 60-70) and the Bluesky limit checks
+  (lines 48, 89) survive boundary mutations.
+- **remark-lcp-image.js**: the guard on line 94 and the `NON_RENDERING` node types survive.
+- **kit-sync-run.js**: 115 survivors, incl. the `STATE_LINE`/`kitSyncHash` regexes (lines 34,
+  49) and the frontmatter guard on line 67.
+- **usage-watch.js**: the bandwidth projection check (`latest.included > 0`, `>` vs `>=`).
+
 ## Scheduled posts
 
 A post whose directory date (`YYYY-MM-DD--slug`) is after today in Portland is left out of the

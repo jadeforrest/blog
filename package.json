@@ -31,7 +31,8 @@
     "kit-push:dry-run": "node scripts/kit-push-email.js --dry-run",
     "kit-push-sequence": "node scripts/kit-push-sequence.js",
     "kit-push-sequence:dry-run": "node scripts/kit-push-sequence.js --dry-run",
-    "kit-add-frontmatter": "node scripts/kit-add-frontmatter.js"
+    "kit-add-frontmatter": "node scripts/kit-add-frontmatter.js",
+    "test:mutation": "scripts/mutation/run.sh"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.1",
@@ -56,6 +57,8 @@
   "devDependencies": {
     "@fontsource-variable/newsreader": "^5.3.0",
     "@fontsource-variable/open-sans": "^5.3.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1",
     "fast-check": "^4.9.0",
     "js-yaml": "^4.3.2",
     "jscpd": "5.4.2",

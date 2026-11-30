@@ -139,7 +139,7 @@ test("resolvePostTargets accepts slugs, directory names, index files, and .txt f
   assert.throws(() => resolvePostTargets(["nope"], files), /matched 0 posts/);
 });
 
-test("analyzeChunkWithClaudeCode sends the prompt to claude and parses its output", async () => {
+test("analyzeChunkWithClaudeCode sends the prompt to claude and parses its output [subprocess]", async () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "fake-claude-"));
   const promptFile = path.join(bin, "prompt.txt");
   fs.writeFileSync(
@@ -195,7 +195,7 @@ function runScript(cwd, args, env = {}) {
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
-test("analyzeWithClaudeCode collects extracts across chunks and skips failed ones", async () => {
+test("analyzeWithClaudeCode collects extracts across chunks and skips failed ones [subprocess]", async () => {
   const originalPath = process.env.PATH;
   process.env.PATH = `${fakeClaudeBin()}:${originalPath}`;
   const log = console.log;
@@ -217,7 +217,7 @@ test("processFile quarantines extracts too long to keep verbatim", quiet(async (
   assert.equal(result.extractCount, 0);
 }));
 
-test("CLI: refuses --append without targets and approval without a terminal", () => {
+test("CLI: refuses --append without targets and approval without a terminal [subprocess]", () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "extract-cli-"));
   const noTargets = runScript(cwd, ["--append", "--yes"]);
   assert.equal(noTargets.code, 1);
@@ -228,7 +228,7 @@ test("CLI: refuses --append without targets and approval without a terminal", ()
   assert.match(noTty.out, /pass --yes/);
 });
 
-test("CLI: extracts new posts, appends to processed ones, and skips finished work", () => {
+test("CLI: extracts new posts, appends to processed ones, and skips finished work [subprocess]", () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "extract-cli-"));
   const postDir = path.join(cwd, "src/content/posts/2020-01-01--reorgs");
   fs.mkdirSync(postDir, { recursive: true });
