@@ -17,6 +17,10 @@ description: Tools that take advantage of AI
 
 * [Knowledge work plugins](https://github.com/anthropics/knowledge-work-plugins/tree/main/)
 
+## Sales and marketing
+
+* [How to automate inbound](https://www.youtube.com/watch?v=zNFecTwsUz0)
+
 ## Security
 
 * [The lethal trifecta](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/) describes how susceptible LLMs are to prompt injection attacks.
