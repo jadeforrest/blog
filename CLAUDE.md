@@ -127,15 +127,19 @@ never the total across a changed list. Survivors = survived + no coverage.
 | agent-edge.js | 99.23 | 1 | | kit-push-run.js | 79.53 | 52 |
 | agent-markdown.js | 76.11 | 70 | | kit-schedule-guard.js | 100.00 | 0 |
 | agent-paths.js | 100.00 | 0 | | kit-sync-run.js | 78.34 | 115 |
-| availability.js | 92.31 | 1 | | perf-budget.js | 84.17 | 22 |
+| availability.js | 92.31 | 1 | | perf-budget.js | 85.53 | 23 |
 | blog-post-day.js | 87.50 | 9 | | podcast-day.js | 100.00 | 0 |
 | budgets.js | 79.00 | 42 | | podcast-feed.js | 88.89 | 2 |
 | cost-gate.js | 62.69 | 100 | | publish-dates.js | 95.38 | 3 |
 | extract-content-lib.js | 83.92 | 41 | | remark-lcp-image.js | 66.37 | 38 |
 | frontmatter.js | 100.00 | 0 | | spotify-embed.js | 89.61 | 8 |
 | json-ld.js | 100.00 | 0 | | text-limits.js | 53.91 | 59 |
-| kit-fetch-lib.js | 79.91 | 44 | | usage-watch.js | 87.29 | 30 |
+| kit-fetch-lib.js | 79.91 | 44 | | usage-watch.js | 87.70 | 30 |
 | kit-post-index.js | 84.17 | 22 | | | | |
+
+perf-budget.js and usage-watch.js re-measured 2026-11-30 after `planPerfRun`/`sameLocalDay`
+(both fully killed); perf-budget's survivors are in `summarize`, `median`, `assessPerf` and the
+`staleAlerts` date slice.
 
 11 timeouts (agent-markdown 2, extract-content-lib 3, kit-post-index 4, text-limits 2) count as
 kills. 2 errors in text-limits.js: emptying `new Intl.Segmenter('en', ...)` throws at module load.
