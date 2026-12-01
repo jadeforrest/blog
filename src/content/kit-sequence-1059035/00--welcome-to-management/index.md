@@ -43,7 +43,7 @@ It can be helpful to approach your role with “beginner’s eyes”. So, with t
 
 ## How frequently will I get courses?
 
-You'll get the first email tomorrow, and after that, you'll get an email every Monday morning. The posts will continue for four months, and then you'll get to the end of the "frontline management" course. You'll then receive almost two years of posts for Engineering Leadership Weekly.
+You'll get the first email tomorrow (24 hours from now), and after that, you'll get an email every Monday. The posts will continue for four months, and then you'll get to the end of the "frontline management" course. You'll then receive almost two years of posts for Engineering Leadership Weekly.
 
 ## What topics will we cover?
 
