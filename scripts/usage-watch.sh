@@ -34,6 +34,8 @@ fi
 while IFS= read -r alert; do
     [ -n "$alert" ] || continue
     job_log "ALERT: $alert"
-    job_report warning "$alert" "rubick.com cost" --sound=Basso
+    # Alerts are computed from API data and saved state, not the run's own
+    # network, so a dark wake mustn't hold them back (report-error would).
+    job_report warning "$alert" "rubick.com cost" --sound=Basso --no-sleep-check
 done <<< "$alerts"
 job_log "done"
