@@ -230,10 +230,11 @@ change`. Rules live in `scripts/lib/cost-gate.js`:
   production and compares medians with the `lighthouse` section. Laptop runs are noisy (the
   homepage measured 0.96 and 0.87 an hour apart), so score/LCP/TBT/CLS budgets are wide (score
   -0.1, LCP x1.4, TBT x1.5+200 ms, CLS +0.1) and must breach two runs in a row; page weight (+10%)
-  alerts at once. Failed runs are dropped; a page with none alerts as unavailable. When the 08:30
-  job fires in a Power Nap dark wake (lid shut; `pmset -g systemstate` lacks Graphics), Lighthouse
-  is skipped, not run: it timed out there (Oct 23 2026). It alerts only after 3 days with no real
-  run (`lastRun` in `perf-state.json`). The daily job
+  alerts at once. Failed runs are dropped; a page with none alerts as unavailable. A run in a
+  Power Nap dark wake (lid shut; `pmset -g systemstate` lacks Graphics) skips Lighthouse: it timed
+  out there (Oct 23 2026). The job fires four times a day so one run lands in full wake, and
+  Lighthouse runs on the first of those each local day (`planPerfRun`). It alerts only after 3
+  days with no real run (`lastRun` in `perf-state.json`). The daily job
   below runs it, so it happens without anyone remembering. On demand: `npm run perf`
   (`-- --base http://localhost:4321` for a preview). Budgets are a ratchet and never tighten by
   themselves: after a deliberate speed-up, run `npm run perf:update` (and `npm run
@@ -242,9 +243,11 @@ change`. Rules live in `scripts/lib/cost-gate.js`:
 
 ## Production cost watch (daily)
 
-`scripts/usage-watch.sh` runs daily at 08:30 via launchd (`com.jade.rubick-usage-watch`; the plist
-is in Jade's private `ops` repo, like the other launchd jobs) under job-wrapper. It runs
-`scripts/usage-watch.js` and the Lighthouse check above, and notifies on:
+`scripts/usage-watch.sh` runs at 08:30, 12:00, 15:30 and 19:00 via launchd
+(`com.jade.rubick-usage-watch`; the plist is in Jade's private `ops` repo, like the other launchd
+jobs) under job-wrapper. It runs `scripts/usage-watch.js` and the Lighthouse check above, each of
+which does its work once a local day (`lastCheck`/`lastRun` in state) and exits early on later
+runs, so a flapping alert isn't re-notified within the day. It notifies on:
 - **Headers (the real detector for per-request function overhead)**: probes `/`, `/about/`,
   `/posts/`, `/tags/`, `/wiki/`, `/newsletter/` and the newest post. Alerts on `Vary: Accept` on
   a page view (the Oct 2026 signature), a missing Netlify `cache-status` (a function generated

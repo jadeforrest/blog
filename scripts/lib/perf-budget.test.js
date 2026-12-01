@@ -7,6 +7,8 @@ import {
   inDarkWake,
   makePerfBudgets,
   medianRun,
+  STALE_DAYS,
+  planPerfRun,
   staleAlerts,
   summarize,
 } from "./perf-budget.js";
@@ -120,4 +122,39 @@ test("skipped runs alert only once the last real run is STALE_DAYS old", () => {
   assert.equal(a.key, "perf:stale");
   assert.match(a.text, /not run since 2026-10-24/);
   assert.deepEqual(staleAlerts("garbage", "2026-10-27T15:30:00.000Z"), []);
+});
+
+const at = (d, h, m = 0) => new Date(2026, 10, d, h, m).toISOString(); // local time
+
+test("planPerfRun: Lighthouse runs on the first full-wake run of each day", () => {
+  const ran = { lastRun: at(29, 12) };
+  assert.deepEqual(planPerfRun(ran, at(30, 8, 30), false), { run: true });
+  assert.deepEqual(planPerfRun({}, at(30, 8, 30), false), { run: true }); // never ran
+  const again = planPerfRun({ lastRun: at(30, 8, 30) }, at(30, 12), false);
+  assert.equal(again.run, false);
+  assert.deepEqual(again.alerts, []);
+  assert.match(again.note, /already ran today/);
+  // Already ran today also wins over a dark wake: nothing to skip or alert.
+  assert.deepEqual(planPerfRun({ lastRun: at(30, 8, 30) }, at(30, 23), true).alerts, []);
+});
+
+test("planPerfRun: dark-wake runs skip, and alert once no run found the Mac awake for STALE_DAYS", () => {
+  const skip = planPerfRun({ lastRun: at(29, 12) }, at(30, 8, 30), true);
+  assert.equal(skip.run, false);
+  assert.deepEqual(skip.alerts, []);
+  assert.equal(skip.skippingSince, undefined);
+  assert.ok(skip.note.includes(`dark wake (last run ${at(29, 12)})`));
+  const stale = planPerfRun({ lastRun: at(26, 12) }, at(29, 12), true);
+  assert.deepEqual(stale.alerts.map((a) => a.key), ["perf:stale"]);
+  assert.match(stale.alerts[0].text, /asleep at every check time/);
+});
+
+test("planPerfRun: before any real run, the stale clock starts at the first skip", () => {
+  const first = planPerfRun({}, at(20, 8), true);
+  assert.equal(first.skippingSince, at(20, 8));
+  assert.match(first.note, /last run never/);
+  const later = planPerfRun({ skippingSince: first.skippingSince }, at(20 + STALE_DAYS, 9), true);
+  assert.equal(later.skippingSince, at(20, 8));
+  assert.deepEqual(later.alerts.map((a) => a.key), ["perf:stale"]);
+  assert.deepEqual(planPerfRun({ skippingSince: at(20, 8) }, at(21, 9), true).alerts, []);
 });

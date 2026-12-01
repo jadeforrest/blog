@@ -164,6 +164,16 @@ export function dueAlerts(alerts, sent, now) {
   return { due, sent: next };
 }
 
+// Two ISO times -> true when they fall on the same local calendar day. The job
+// fires several times a day so one run lands in full wake (Lighthouse needs
+// it); each check still does its work once a day. A missing or unparsable
+// time is never "today", so the check runs.
+export function sameLocalDay(a, b) {
+  const da = new Date(a ?? NaN);
+  const db = new Date(b ?? NaN);
+  return da.toDateString() === db.toDateString() && Number.isFinite(da.getTime());
+}
+
 // Netlify environment variable names for the site -> an alert while the
 // size-budget override (see scripts/lib/budgets.js) is still switched on.
 export function overrideAlerts(envKeys) {

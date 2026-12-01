@@ -19,7 +19,7 @@ import {
   inDarkWake,
   makePerfBudgets,
   medianRun,
-  staleAlerts,
+  planPerfRun,
   summarize,
 } from "./lib/perf-budget.js";
 
@@ -78,15 +78,17 @@ const saveState = (s) => {
   fs.writeFileSync(stateFile, JSON.stringify(s, null, 2) + "\n");
 };
 
-// The daily job fires in Power Nap dark wakes when the lid is shut; skip
-// rather than time out, and alert only if that goes on for days.
-if (base === PRODUCTION && !update && inDarkWake(systemstate())) {
-  const lastRun = state.lastRun ?? now;
-  console.error(`Lighthouse skipped: Mac in dark wake (last run ${lastRun})`);
-  const result = dueAlerts(staleAlerts(lastRun, now), state.sent, now);
-  saveState({ ...state, sent: { ...state.sent, ...result.sent }, lastRun });
-  for (const a of result.due) console.log(a.text);
-  process.exit(0);
+// The daily job fires several times a day: Lighthouse runs on the first of
+// those runs in full wake, and skips the rest (see planPerfRun).
+if (base === PRODUCTION && !update) {
+  const plan = planPerfRun(state, now, inDarkWake(systemstate()));
+  if (!plan.run) {
+    console.error(plan.note);
+    const result = dueAlerts(plan.alerts, state.sent, now);
+    saveState({ ...state, sent: { ...state.sent, ...result.sent }, skippingSince: plan.skippingSince });
+    for (const a of result.due) console.log(a.text);
+    process.exit(0);
+  }
 }
 
 const medians = {};

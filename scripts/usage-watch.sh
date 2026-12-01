@@ -2,6 +2,8 @@
 # Daily rubick.com cost check (launchd: com.jade.rubick-usage-watch). Runs
 # scripts/usage-watch.js (headers, bandwidth) and scripts/perf-check.js
 # (Lighthouse budgets) and turns each alert they print into a notification.
+# launchd starts it four times a day so Lighthouse gets a run in full wake;
+# each script does its work once a day and later runs exit early.
 # A failure of the check itself (bad token, API down) is reported by
 # job-wrapper; a missed day is reported by its stale-heartbeat check.
 JOB_WRAPPER_LIB="${JOB_WRAPPER_LIB:-$HOME/.local/lib/job-wrapper.sh}"

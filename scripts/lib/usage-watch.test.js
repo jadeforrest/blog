@@ -12,6 +12,7 @@ import {
   dueAlerts,
   median,
   overrideAlerts,
+  sameLocalDay,
   snapshotFrom,
 } from "./usage-watch.js";
 
@@ -232,4 +233,30 @@ test("property: rates never negative and never more than snapshots", () => {
 test("an override left on in Netlify keeps alerting", () => {
   assert.deepEqual(overrideAlerts(["PLAUSIBLE_DOMAIN"]), []);
   assert.deepEqual(keys(overrideAlerts(["PLAUSIBLE_DOMAIN", "BUDGETS_WARN_ONLY"])), ["budgets:override"]);
+});
+
+// Local-time constructor, so these hold in any time zone.
+const local = (d, h, m = 0) => new Date(2026, 10, d, h, m).toISOString();
+
+test("sameLocalDay: same local date only; missing or bad times never match", () => {
+  assert.equal(sameLocalDay(local(30, 8, 30), local(30, 19)), true);
+  assert.equal(sameLocalDay(local(30, 0, 0), local(30, 23, 59)), true);
+  assert.equal(sameLocalDay(local(29, 23, 59), local(30, 0, 0)), false);
+  assert.equal(sameLocalDay(local(30, 12), new Date(2026, 9, 30, 12).toISOString()), false); // month differs
+  assert.equal(sameLocalDay(undefined, local(30, 8)), false);
+  assert.equal(sameLocalDay(null, local(30, 8)), false);
+  assert.equal(sameLocalDay("garbage", "garbage"), false);
+  assert.equal(sameLocalDay(local(30, 8), undefined), false);
+});
+
+test("property: sameLocalDay is symmetric and agrees with the local calendar date", () => {
+  const t = fc.date({ min: new Date(2000, 0, 1), max: new Date(2100, 0, 1), noInvalidDate: true });
+  fc.assert(
+    fc.property(t, t, (a, b) => {
+      const ymd = (d) => [d.getFullYear(), d.getMonth(), d.getDate()].join("-");
+      const same = sameLocalDay(a.toISOString(), b.toISOString());
+      assert.equal(same, sameLocalDay(b.toISOString(), a.toISOString()));
+      assert.equal(same, ymd(a) === ymd(b));
+    }),
+  );
 });

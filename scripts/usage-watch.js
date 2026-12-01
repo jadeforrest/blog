@@ -17,6 +17,7 @@ import {
   assessHeaders,
   dueAlerts,
   overrideAlerts,
+  sameLocalDay,
   snapshotFrom,
 } from "./lib/usage-watch.js";
 
@@ -32,7 +33,7 @@ const stateFile =
 const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
 const PAGES = ["/", "/about/", "/posts/", "/tags/", "/wiki/", "/newsletter/"];
 
-// The 08:30 run often fires as the Mac wakes, before the network is up, so
+// The first run of the day often fires as the Mac wakes, before the network is up, so
 // each request gets a few attempts.
 async function get(url, init = {}) {
   for (let attempt = 1; ; attempt++) {
@@ -121,6 +122,14 @@ const now = new Date().toISOString();
 const loaded = loadState();
 const state = loaded.state;
 
+// The job runs several times a day for Lighthouse's sake; this check runs on
+// the first of them that completes. Running again would re-notify alerts that
+// flap (dueAlerts forgets a key the moment it clears).
+if (sameLocalDay(state.lastCheck, now)) {
+  console.error(`usage check already done today (${state.lastCheck})`);
+  process.exit(0);
+}
+
 // Record bandwidth before anything else can fail.
 state.history = appendSnapshot(state.history, await bandwidth());
 saveState(state);
@@ -143,7 +152,7 @@ const alerts = [
   ...overrideAlerts(await envKeys()),
 ];
 const { due, sent } = dueAlerts(alerts, state.sent, now);
-saveState({ ...state, sent });
+saveState({ ...state, sent, lastCheck: now });
 
 const latest = state.history.at(-1);
 console.error(

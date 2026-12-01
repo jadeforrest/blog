@@ -1,5 +1,5 @@
 // Lighthouse performance budgets for production pages (scripts/perf-check.js;
-// run daily by scripts/usage-watch.sh and on demand with `npm run perf`).
+// run once a day by scripts/usage-watch.sh and on demand with `npm run perf`).
 // Each page is measured several times and the median of each metric is
 // compared with the "lighthouse" section of budgets.json, which records the
 // site as it is plus headroom: a ratchet against regressions, not a target.
@@ -8,6 +8,8 @@
 // 0.87 an hour apart), so they get wide headroom and must breach on two
 // consecutive runs before alerting. Page weight is stable (within 1 KB) and
 // alerts at once.
+
+import { sameLocalDay } from "./usage-watch.js";
 
 export const PERF_PAGES = ["/", "/completed-staff-work/"];
 export const RUNS = 3;
@@ -105,7 +107,26 @@ export function staleAlerts(lastRun, now) {
   return [
     {
       key: "perf:stale",
-      text: `Lighthouse has not run since ${lastRun.slice(0, 10)}: the Mac was asleep at check time`,
+      text: `Lighthouse has not run since ${lastRun.slice(0, 10)}: the Mac was asleep at every check time`,
     },
   ];
+}
+
+// Saved state ({ lastRun, skippingSince }), the time and whether the Mac is in
+// a dark wake -> what this run of the job does. Lighthouse runs at most once a
+// local day, on the first run in full wake; dark-wake runs skip it and alert
+// via staleAlerts once no run has found the Mac awake for STALE_DAYS.
+// skippingSince is the stale clock's start before Lighthouse has ever run.
+export function planPerfRun(state, now, darkWake) {
+  if (sameLocalDay(state.lastRun, now)) {
+    return { run: false, note: `Lighthouse already ran today (${state.lastRun})`, alerts: [] };
+  }
+  if (!darkWake) return { run: true };
+  const since = state.lastRun ?? state.skippingSince ?? now;
+  return {
+    run: false,
+    note: `Lighthouse skipped: Mac in dark wake (last run ${state.lastRun ?? "never"})`,
+    alerts: staleAlerts(since, now),
+    skippingSince: state.lastRun ? undefined : since,
+  };
 }
