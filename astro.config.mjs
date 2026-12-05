@@ -58,20 +58,6 @@ export default defineConfig({
         ],
       },
     },
-    {
-      // Quote and lead sizes (19-21 px).
-      provider: fontProviders.local(),
-      name: "Newsreader Text",
-      cssVariable: "--font-newsreader-text",
-      fallbacks: ["Georgia", "Times New Roman", "serif"],
-      display: "swap",
-      options: {
-        variants: [
-          { src: ["./src/assets/fonts/newsreader-text-normal.woff2"], weight: "400 700", style: "normal" },
-          { src: ["./src/assets/fonts/newsreader-text-italic.woff2"], weight: "400 700", style: "italic" },
-        ],
-      },
-    },
   ],
   // `prefetchAll` opts every internal link in; `defaultStrategy` decides when.
   // "hover" fetches on mouseenter/focus (touchstart/mousedown on mobile), one

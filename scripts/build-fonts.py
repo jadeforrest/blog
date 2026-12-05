@@ -10,12 +10,10 @@ This script downloads the pinned latin files and cuts each one down with fontToo
     uses (the homepage hero, work-with-me headings and price) are drawn at 500, and pinning it
     took the file from 66 KB to 40 KB. It loads at high priority beside the homepage's LCP image.
   - Open Sans width pinned at 100 (normal)
-  - Newsreader split into two families by optical size, which browsers set from the font size:
-    "Newsreader" keeps optical size variable over 28-56 (the homepage hero, work-with-me
-    headings and prices), so it draws exactly what the full font drew there; "Newsreader Text"
-    pins it at 20 for quotes and the post footer lead (19-21 px). A page loads only the cut it
-    uses. Pinning the display cut's optical size too would save more but visibly narrows the
-    56 px hero.
+  - Newsreader cut to optical size 28-56 (the homepage hero, work-with-me headings and
+    prices), so it draws exactly what the full font drew there. Pinning its optical size too
+    would save more but visibly narrows the 56 px hero. (A "Newsreader Text" cut pinned at 20
+    served quotes and the post footer lead until Dec 2026; they now use a system serif.)
 
 Needs fontTools and brotli, which are not site dependencies:
   python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools brotli
@@ -43,10 +41,6 @@ FONTS = [
      {"wdth": 100}),
     ("newsreader-display.woff2", "newsreader@5.3.0/files/newsreader-latin-opsz-normal.woff2",
      {"opsz": (28, 56), "wght": DISPLAY_WEIGHT}),
-    ("newsreader-text-normal.woff2", "newsreader@5.3.0/files/newsreader-latin-opsz-normal.woff2",
-     {"opsz": 20}),
-    ("newsreader-text-italic.woff2", "newsreader@5.3.0/files/newsreader-latin-opsz-italic.woff2",
-     {"opsz": 20}),
 ]
 
 

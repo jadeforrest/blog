@@ -301,8 +301,8 @@ runs, so a flapping alert isn't re-notified within the day. It notifies on:
   fontsource's latin variable files trimmed by `scripts/build-fonts.py` (fontTools; run by hand,
   not by the build) to weights 400-700, Open Sans width pinned, and Newsreader split into
   `--font-family-display` (optical size 28-56, for 28 px and up; weight pinned at 500, the only
-  weight it is drawn at) and `--font-family-serif-text`
-  (pinned at 20, for quotes and leads). That cut font bytes per page by about two thirds (Nov
+  weight it is drawn at). Quotes and leads use `--font-family-serif-text`, a system serif stack
+  (Iowan Old Style, Palatino, Georgia), so posts download no serif (Dec 2026). That cut font bytes per page by about two thirds (Nov
   2026). A new weight, width or Newsreader size range means rerunning the script; compare
   before/after screenshots when you do.
 - PostCSS with plugins: nested, preset-env
