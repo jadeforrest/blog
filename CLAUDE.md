@@ -137,6 +137,9 @@ never the total across a changed list. Survivors = survived + no coverage.
 | kit-fetch-lib.js | 79.91 | 44 | | usage-watch.js | 87.70 | 30 |
 | kit-post-index.js | 84.17 | 22 | | | | |
 
+lazy-scripts.js (added Dec 2026) measured 2026-12-05, incremental run: 100.00, 44 mutants, 0
+survivors.
+
 perf-budget.js and usage-watch.js re-measured 2026-11-30 after `planPerfRun`/`sameLocalDay`
 (both fully killed); perf-budget's survivors are in `summarize`, `median`, `assessPerf` and the
 `staleAlerts` date slice.

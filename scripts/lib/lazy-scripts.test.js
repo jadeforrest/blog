@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
-import { addScript, initLazyScripts, ROOT_MARGIN, watchLazyScripts } from "./lazy-scripts.js";
+import { addScript, initLazyScripts, watchLazyScripts } from "./lazy-scripts.js";
 
 /** Just enough DOM: containers with listeners, a head that records scripts, an observer. */
 function fakePage(srcs, readyState = "complete") {
@@ -42,8 +42,9 @@ function fakePage(srcs, readyState = "complete") {
   const winListeners = {};
   const win = {
     IntersectionObserver,
-    addEventListener: (type, fn) => {
+    addEventListener: (type, fn, opts) => {
       winListeners[type] = fn;
+      winListeners[`${type}Opts`] = opts;
     },
   };
   const doc = {
@@ -64,7 +65,7 @@ test("nothing loads until a container nears the viewport", () => {
   const { doc, win, head, observers } = fakePage(["https://a/x.js"]);
   watchLazyScripts(doc, win);
   assert.deepEqual(head.scripts, []);
-  assert.equal(observers[0].opts.rootMargin, ROOT_MARGIN);
+  assert.equal(observers[0].opts.rootMargin, "600px 0px");
 });
 
 test("intersecting adds an async script once and stops observing", () => {
@@ -91,6 +92,8 @@ for (const type of ["focusin", "pointerdown"]) {
     watchLazyScripts(doc, win);
     containers[1].fire(type);
     assert.deepEqual(srcsOf(head), ["https://b/y.js"]);
+    // once: the listener removes itself rather than lingering for every later event.
+    assert.deepEqual(containers[1].listeners[type], []);
   });
 }
 
@@ -114,6 +117,9 @@ test("addScript ignores an empty src", () => {
   assert.equal(addScript(doc, undefined, new Set()), false);
   assert.equal(addScript(doc, "", new Set()), false);
   assert.deepEqual(head.scripts, []);
+  const added = new Set();
+  assert.equal(addScript(doc, "https://a/x.js", added), true);
+  assert.equal(addScript(doc, "https://a/x.js", added), false);
 });
 
 test("before load, wiring waits for the window load event", () => {
@@ -123,6 +129,7 @@ test("before load, wiring waits for the window load event", () => {
   );
   assert.equal(initLazyScripts(doc, win), null);
   assert.equal(observers.length, 0);
+  assert.deepEqual(winListeners.loadOpts, { once: true });
   winListeners.load();
   observers[0].trigger(containers[0]);
   assert.deepEqual(srcsOf(head), ["https://a/x.js"]);
