@@ -42,18 +42,18 @@
   },
   "lighthouse": {
     "/": {
-      "minScore": 0.88,
-      "maxLcpMs": 2791,
+      "minScore": 0.89,
+      "maxLcpMs": 2695,
       "maxTbtMs": 200,
-      "maxCls": 0.102,
-      "maxBytes": 411280
+      "maxCls": 0.101,
+      "maxBytes": 371332
     },
     "/completed-staff-work/": {
-      "minScore": 0.87,
-      "maxLcpMs": 3188,
+      "minScore": 0.88,
+      "maxLcpMs": 3102,
       "maxTbtMs": 200,
       "maxCls": 0.1,
-      "maxBytes": 722713
+      "maxBytes": 173377
     }
   }
 }
