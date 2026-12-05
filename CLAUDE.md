@@ -297,7 +297,8 @@ runs, so a flapping alert isn't re-notified within the day. It notifies on:
 - **Fonts** are self-hosted from `src/assets/fonts/` (local provider in `astro.config.mjs`):
   fontsource's latin variable files trimmed by `scripts/build-fonts.py` (fontTools; run by hand,
   not by the build) to weights 400-700, Open Sans width pinned, and Newsreader split into
-  `--font-family-display` (optical size 28-56, for 28 px and up) and `--font-family-serif-text`
+  `--font-family-display` (optical size 28-56, for 28 px and up; weight pinned at 500, the only
+  weight it is drawn at) and `--font-family-serif-text`
   (pinned at 20, for quotes and leads). That cut font bytes per page by about two thirds (Nov
   2026). A new weight, width or Newsreader size range means rerunning the script; compare
   before/after screenshots when you do.
@@ -313,6 +314,11 @@ runs, so a flapping alert isn't re-notified within the day. It notifies on:
   URLs are normalised to the final `creators.spotify.com/pod/profile/...` form (two redirects
   saved). Optional `title` and `height` (102 compact, 152 standard). URL logic and the email
   fallback (a link) are in `scripts/lib/spotify-embed.js`.
+- **Third-party widget scripts** (Kit's `ck.5.js` on newsletter forms, Talkyard comments) are
+  never `<script src>` tags: put `data-lazy-script="<url>"` on the widget's container and
+  `scripts/lib/lazy-scripts.js` (wired in BaseLayout) adds the script after `load`, once the
+  container is within 600px of the viewport or anything in it is focused or pressed. This keeps
+  them out of the LCP window (Dec 2026). A Kit form without its script still submits as a POST.
 - React components used via `@astrojs/react`
 - Located in `src/components/`
 - Astro layouts in `src/layouts/`

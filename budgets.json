@@ -9,7 +9,7 @@
       "css": 26825,
       "js": 5799,
       "eagerImages": 172380,
-      "thirdParty": 2
+      "thirdParty": 1
     },
     "/about/": {
       "html": 56797,
@@ -30,14 +30,14 @@
       "css": 25053,
       "js": 5799,
       "eagerImages": 180560,
-      "thirdParty": 2
+      "thirdParty": 1
     },
     "/completed-staff-work/": {
       "html": 62751,
       "css": 24791,
       "js": 6977,
       "eagerImages": 177542,
-      "thirdParty": 2
+      "thirdParty": 1
     }
   },
   "lighthouse": {

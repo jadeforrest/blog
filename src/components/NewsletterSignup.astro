@@ -17,11 +17,11 @@ const {
 ---
 
 <div class="newsletter-signup">
-  {/* `defer`, not `async`: async can run mid-parse before the
-      [data-sv-form] element exists. Without either, this blocks the
-      parser (and the preload scanner) in the middle of the page. */}
-  <script src="https://f.convertkit.com/ckjs/ck.5.js" is:inline defer></script>
+  {/* ck.5.js (Kit's form handler, ~47 KB) loads only when the form nears the viewport or is
+      focused (data-lazy-script, scripts/lib/lazy-scripts.js), not in the LCP window.
+      Without it the form still submits as a plain POST. */}
   <form
+    data-lazy-script="https://f.convertkit.com/ckjs/ck.5.js"
     action="https://app.convertkit.com/forms/2891253/subscriptions"
     class="convertkit-form"
     method="post"

@@ -8,26 +8,16 @@ const { discussionId } = Astro.props;
 
 {discussionId && (
   <>
-    <div class="talkyard-comments" data-discussion-id={discussionId} data-talkyard-page-id="">
+    {/* Talkyard's script loads once the comments are near the viewport (data-lazy-script,
+        scripts/lib/lazy-scripts.js), not with the page. */}
+    <div
+      class="talkyard-comments"
+      data-discussion-id={discussionId}
+      data-talkyard-page-id=""
+      data-lazy-script="https://c1.ty-cdn.net/-/talkyard-comments.min.js"
+    >
       <noscript>Please enable Javascript to view comments.</noscript>
     </div>
-
-    <script is:inline>
-      // Load Talkyard script once (similar to React componentDidMount)
-      (function() {
-        if (window.talkyardScriptAdded) return;
-
-        var scriptElem = document.createElement('script');
-        var headOrBodyElem = document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0];
-
-        scriptElem.async = true;
-        scriptElem.type = 'text/javascript';
-        scriptElem.src = window.talkyardScriptUrl || 'https://c1.ty-cdn.net/-/talkyard-comments.min.js';
-
-        headOrBodyElem.appendChild(scriptElem);
-        window.talkyardScriptAdded = true;
-      })();
-    </script>
   </>
 )}
 

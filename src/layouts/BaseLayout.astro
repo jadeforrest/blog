@@ -194,6 +194,10 @@ const buildTime = buildDate.toLocaleString("en-US", {
     </div>
 
     <script>
+      // Third-party widget scripts (Kit forms, Talkyard) load when their widget is near.
+      import { initLazyScripts } from "../../scripts/lib/lazy-scripts.js";
+      initLazyScripts(document, window);
+
       // Hide the top bar on scroll down, reveal it on scroll up.
       const topbar = document.getElementById("site-topbar");
       const siteNav = document.querySelector(".site-nav");

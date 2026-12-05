@@ -89,6 +89,7 @@
     "scripts/lib/kit-push-lib.js",
     "scripts/lib/kit-push-run.js",
     "scripts/lib/kit-schedule-guard.js",
+    "scripts/lib/lazy-scripts.js",
     "scripts/lib/kit-sync-run.js",
     "scripts/lib/perf-budget.js",
     "scripts/lib/podcast-day.js",

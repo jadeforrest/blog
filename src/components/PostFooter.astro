@@ -9,9 +9,9 @@
     company, <a href="/work-with-me/">I’m happy to talk</a>.
   </p>
 
-  {/* `defer` so the [data-sv-form] element exists before ck.5.js runs. */}
-  <script src="https://f.convertkit.com/ckjs/ck.5.js" is:inline defer></script>
+  {/* ck.5.js loads on approach or focus: see NewsletterSignup.astro. */}
   <form
+    data-lazy-script="https://f.convertkit.com/ckjs/ck.5.js"
     action="https://app.convertkit.com/forms/2891253/subscriptions"
     class="post-footer-form"
     method="post"

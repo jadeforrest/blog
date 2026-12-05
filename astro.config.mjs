@@ -46,7 +46,7 @@ export default defineConfig({
       },
     },
     {
-      // Display sizes (28-56 px).
+      // Display sizes (28-56 px), weight 500 only: every display use is drawn at 500.
       provider: fontProviders.local(),
       name: "Newsreader",
       cssVariable: "--font-newsreader",
@@ -54,7 +54,7 @@ export default defineConfig({
       display: "swap",
       options: {
         variants: [
-          { src: ["./src/assets/fonts/newsreader-display.woff2"], weight: "400 700", style: "normal" },
+          { src: ["./src/assets/fonts/newsreader-display.woff2"], weight: "500", style: "normal" },
         ],
       },
     },
