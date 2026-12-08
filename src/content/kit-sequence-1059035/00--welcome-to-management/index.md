@@ -5,7 +5,7 @@ subject: Welcome to management!
 previewText: ''
 position: 0
 published: true
-delayValue: 1
+delayValue: 0
 delayUnit: hours
 sendDays:
   - monday
@@ -16,8 +16,8 @@ sendDays:
   - saturday
   - sunday
 emailTemplateId: null
-kitSyncHash: 'd2fcbd180893dfd28308407309be4f32'
-kitSyncedAt: '2026-11-12T17:20:54.009Z'
+kitSyncHash: '46c1cc7e711b77ea4038ecfc98992279'
+kitSyncedAt: '2026-12-01T15:22:23.604Z'
 ---
 ​
 
