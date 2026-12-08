@@ -7,6 +7,8 @@ import path from 'path';
 import { URL, fileURLToPath } from 'url';
 import { exec } from 'child_process';
 
+import { readEnvValue } from './lib/env.js';
+
 /**
  * LinkedIn OAuth Token Generator
  *
@@ -33,7 +35,7 @@ import { exec } from 'child_process';
  * 2. Select your app → Auth tab
  * 3. Add redirect URL: http://localhost:3000/callback
  * 4. Copy your Client ID and Client Secret
- * 5. Set environment variables and run this script
+ * 5. Put them in blog/.env (or export them) and run this script
  */
 
 const PORT = 3000;
@@ -43,10 +45,10 @@ const SCOPES = 'openid profile w_member_social';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.join(__dirname, '..', '.env');
 
-// Configuration
+// Configuration: the environment wins, else blog/.env (so no `--env-file` or `source` is needed).
 const config = {
-  clientId: process.env.LINKEDIN_CLIENT_ID,
-  clientSecret: process.env.LINKEDIN_CLIENT_SECRET
+  clientId: readEnvValue('LINKEDIN_CLIENT_ID', ENV_PATH),
+  clientSecret: readEnvValue('LINKEDIN_CLIENT_SECRET', ENV_PATH)
 };
 
 /**
@@ -265,7 +267,7 @@ async function main() {
   // Validate configuration
   if (!config.clientId || !config.clientSecret) {
     console.error('❌ Missing required environment variables:\n');
-    console.error('Please set the following:');
+    console.error(`Add the following to ${ENV_PATH} (or export them):`);
     console.error('  export LINKEDIN_CLIENT_ID="your_client_id"');
     console.error('  export LINKEDIN_CLIENT_SECRET="your_client_secret"\n');
     console.error('Get these from: https://www.linkedin.com/developers/apps');

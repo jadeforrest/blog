@@ -6,9 +6,10 @@
  * Auth: reads KIT_API_KEY from the environment (or from blog/.env). Never logged.
  */
 
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+
+import { readEnvValue } from './env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.join(__dirname, '..', '..');
@@ -18,16 +19,7 @@ export const API_BASE = 'https://api.kit.com/v4';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function loadApiKey() {
-  if (process.env.KIT_API_KEY) return process.env.KIT_API_KEY;
-  // Fallback: parse blog/.env (uses `export KIT_API_KEY="..."`).
-  const envPath = path.join(REPO_ROOT, '.env');
-  if (fs.existsSync(envPath)) {
-    const m = fs
-      .readFileSync(envPath, 'utf8')
-      .match(/^\s*(?:export\s+)?KIT_API_KEY\s*=\s*["']?([^"'\n]+)["']?/m);
-    if (m) return m[1];
-  }
-  return null;
+  return readEnvValue('KIT_API_KEY', path.join(REPO_ROOT, '.env'));
 }
 
 // Six retries back off 1+2+4+8+16+32 s, enough for Kit's per-minute limit during a full kit-sync run.
