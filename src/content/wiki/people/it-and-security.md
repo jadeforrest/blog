@@ -4,6 +4,11 @@ icon: 🔒
 description: IT and security reporting structures, admin access policies, and organizational placement
 ---
 
+## Security in the age of AI
+
+* [A more proactive approach to security](https://lethain.com/security-strategy/) by Will Larson. Not just run AI adversarially against your stack.
+* Tooling. I've heard reports of using [Daybreak](https://openai.com/daybreak/) and [Devin Security](https://devin.ai/security) to run against code / apps.
+
 ## Where IT and security report in to
 
 * "As an IT manager myself, I have reported to CTOs (10 employee startup many years ago), and COO and then later CFO (300 employee non-software company)"
