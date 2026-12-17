@@ -12,6 +12,7 @@ kitExclude: true
 
 import { Image } from 'astro:assets';
 import dslrImage from './dslr.jpg';
+import cameraTypesImage from './slr-dslr-mirrorless.jpg';
 
 <Image src={dslrImage} alt="Dslr" width={800} />
 
@@ -35,37 +36,43 @@ And this is the view from the Sony a6000.
 
 ## Choosing a camera
 
-If you're doing this today, I'd recommend checking out the mirrorless DSLRs designed specifically for streaming, that connects via USB-C. 
+A quick note on terms: a DSLR has a mirror that bounces light up into an optical viewfinder, and a mirrorless camera doesn't. So there's no such thing as a "mirrorless DSLR". My Sony a6000 is actually a mirrorless camera, not a DSLR. In this article I use "DSLR" loosely to mean "a real camera instead of a webcam." For video calls, what matters is whether the camera can stream directly over USB, or needs an HDMI capture device.
+
+<Image src={cameraTypesImage} alt="Diagram comparing SLR, DSLR and mirrorless cameras: SLRs and DSLRs use a reflex mirror to send light to an optical viewfinder, while mirrorless cameras have no mirror and show the sensor's feed on an electronic viewfinder or screen" width={800} />
+
+*Diagram by [Michael Roninau](https://www.facebook.com/michaelroninau/posts/slr-dslr-mirrorless-these-terms-dont-describe-image-quality-they-describe-how-yo/1524332009700401/).*
+
+If you're doing this today, I'd recommend checking out the newer mirrorless cameras designed for streaming, which connect via USB-C. 
 
 My setup is older, and I wouldn't choose the same thing nowadays. I initially purchased a [Sony a5100](https://www.amazon.com/gp/product/B00MHPAFAG/ref=as_li_tl?ie=UTF8&tag=rubick-20&camp=1789&creative=9325&linkCode=as2&creativeASIN=B00MHPAFAG&linkId=f674c8fdb42ca9d0c31a84a758eaea84). It’s smaller than many alternatives, and has a handy flip up screen, so you can see what you’re shooting from the front. However, the external battery seemed to not power it forever — it would need to be removed and reinserted every time I used the camera. 
 
-So I instead went with a [Sony a6000](https://www.amazon.com/gp/product/B07BYZ5YB7/ref=as_li_tl?ie=UTF8&tag=rubick-20&camp=1789&creative=9325&linkCode=as2&creativeASIN=B07BYZ5YB7&linkId=ae5ecdf669c9fdefa942169bd0804133). Sony has had a long history with digital webcam support. If you're not using a mirrorless camera, you want a "clean" video that can take a "dummy" battery and stay on a long time. Some non-mirrorless DSLRs won't stay in video mode for long periods of time, so be sure to search for overheating and using it as a webcam. Here are a couple of sources that list cameras that should work (but you should search a bit before using it):
+So I instead went with a [Sony a6000](https://www.amazon.com/gp/product/B07BYZ5YB7/ref=as_li_tl?ie=UTF8&tag=rubick-20&camp=1789&creative=9325&linkCode=as2&creativeASIN=B07BYZ5YB7&linkId=ae5ecdf669c9fdefa942169bd0804133). Sony has had a long history with digital webcam support. If your camera can't stream over USB, you want one with "clean" HDMI output that can take a "dummy" battery and stay on a long time. Some cameras won't stay in video mode for long periods of time, so be sure to search for overheating and using it as a webcam. Here are a couple of sources that list cameras that should work (but you should search a bit before using it):
 
-* [List of camera you can use](https://www.elgato.com/en/cam-link/camera-check) with Elgato Camlink. This is only if you're using non mirrorless DSLRs.
+* [List of camera you can use](https://www.elgato.com/en/cam-link/camera-check) with Elgato Camlink. This is only if your camera needs an HDMI capture device.
 * This is another [list of cameras with clean video from Atmos](https://www.atomos.com/compatible-cameras)
 
 I started out using the lens that came with my Sony, which has a 16-50mm, f/3.5-5.6 lens. It worked fine, but in retrospect I should have upgraded it much sooner. You can see what a difference it made if you look later in this article. 
 
-## (For non-mirrorless) You’ll need a dummy battery
+## (For HDMI setups) You’ll need a dummy battery
 
 You’ll need your DSLR to stay on while you’re using it. So for whatever type of camera you get, you’ll also need a power adapter that allows you to plug a power cord into the battery compartment so it runs off A/C power instead of a battery.
 
 These are called "dummy batteries". I don’t believe mine is still available. But search for one that corresponds to your DSLR.
 
-You probably won't need this for mirrorless cameras that are designed for streaming.
+You probably won't need this for cameras that are designed for streaming over USB.
 
-## (Non-mirrorless) video capture
+## (For HDMI setups) Video capture
 
 You’ll need something that can take the raw video and get it into your camera with low latency. To learn more about this, Jason Yee [has a great explanation](https://docs.google.com/document/d/1PjocFpojp771gmmn22JcApPj-Sc_RqAKWvpXTIhz-aU/edit). 
 
 * [Elgato Camlink 4k](https://www.amazon.com/gp/product/B07K3FN5MR/ref=as_li_tl?ie=UTF8&tag=rubick-20&camp=1789&creative=9325&linkCode=as2&creativeASIN=B07K3FN5MR&linkId=54c5381236996362db5fe541f4f8dd80). I'm on my second or third Camlink. The first time I tried it, it stopped working after a short while. In December 2021, I purchased it again, and it seems to have addressed two of the main issues I was having (with the video feeds cutting out). The whole setup is more reliable again.
 * For two years, I used a cheap HDMI video capture device Jason Yee recommended. It was only $10 and worked fine. It did give a slight red tint to the image. However, it’s no longer available on Amazon, so you’ll need to find some other option. 
 
-Most mirrorless DSLRs will connect just with USB-C. Easy.
+Most newer cameras designed for streaming will connect with just USB-C. Easy.
 
 ## Cables and such
 
-Again, skip this section if you're going mirrorless :)
+Again, skip this section if your camera streams over USB-C :)
 
 It would be nice if things just plugged into USB-C on my laptop. Some older cameras output Micro-HDMI, so you’ll need: 
 
@@ -141,7 +148,7 @@ There are the aethetic aspects of the decision as well. It definitely adds a lot
 
 ## What's next
 
-If anything serious fails in my setup, or I were to do it over again, I'd use a mirrorless streaming DSLR for sure. So many fewer things that can go wrong.
+If anything serious fails in my setup, or I were to do it over again, I'd use a mirrorless camera that streams over USB-C for sure. So many fewer things that can go wrong.
 
 ## How has it been with my (older setup)
 
@@ -164,6 +171,6 @@ I'm far from an expert on all this, so if you have any ideas on things I'm doing
 
 ## Thank you
 
-Thank you to [Derek Steer](https://www.linkedin.com/in/dereksteer/) for the advice on mirrorless lenses, and for getting me into all of this. Big thanks to [Jason Yee](https://www.linkedin.com/in/gitbisect/) for sharing his [setup notes](https://docs.google.com/document/d/1PjocFpojp771gmmn22JcApPj-Sc_RqAKWvpXTIhz-aU/edit). Thank you to [Drew Stokes](https://www.linkedin.com/in/drewstokes/) for pointing out the challenges of overheating. Thank you to [Adam Larson](https://www.linkedin.com/in/adam-larson-seattle/) for getting me to post a photo of my desk.
+Thank you to [Derek Steer](https://www.linkedin.com/in/dereksteer/) for the advice on mirrorless lenses, and for getting me into all of this. Big thanks to [Jason Yee](https://www.linkedin.com/in/gitbisect/) for sharing his [setup notes](https://docs.google.com/document/d/1PjocFpojp771gmmn22JcApPj-Sc_RqAKWvpXTIhz-aU/edit). Thank you to [Drew Stokes](https://www.linkedin.com/in/drewstokes/) for pointing out the challenges of overheating. Thank you to [Adam Larson](https://www.linkedin.com/in/adam-larson-seattle/) for getting me to post a photo of my desk. Thank you to Zach Burke for pointing out that I had my camera terminology mixed up.
 
 Image by <a href="https://pixabay.com/photos/sony-a6000-ilce-6000-camera-4808408/">Farbsynthese</a> from <a href="https://pixabay.com/">Pixabay</a>
