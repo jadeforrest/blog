@@ -237,11 +237,14 @@ change`. Rules live in `scripts/lib/cost-gate.js`:
   production and compares medians with the `lighthouse` section. Laptop runs are noisy (the
   homepage measured 0.96 and 0.87 an hour apart), so score/LCP/TBT/CLS budgets are wide (score
   -0.1, LCP x1.4, TBT x1.5+200 ms, CLS +0.1) and must breach two runs in a row; page weight (+10%)
-  alerts at once. Failed runs are dropped; a page with none alerts as unavailable. A run in a
+  alerts at once. Failed runs are dropped (the log says why); a page with none makes the check
+  incomplete (usually an overloaded Mac, Dec 22 2026): the job's next run that day tries again,
+  its timings are ignored, and it alerts as unavailable only on a second incomplete run in a row
+  (`finishPerfRun`). A run in a
   Power Nap dark wake (lid shut; `pmset -g systemstate` lacks Graphics) skips Lighthouse: it timed
   out there (Oct 23 2026). The job fires four times a day so one run lands in full wake, and
-  Lighthouse runs on the first of those each local day (`planPerfRun`). It alerts only after 3
-  days with no real run (`lastRun` in `perf-state.json`). The daily job
+  Lighthouse runs until one of those has measured every page that local day (`planPerfRun`). It alerts only after 3
+  days with no complete run (`lastRun` in `perf-state.json`). The daily job
   below runs it, so it happens without anyone remembering. On demand: `npm run perf`
   (`-- --base http://localhost:4321` for a preview). Budgets are a ratchet and never tighten by
   themselves: after a deliberate speed-up, run `npm run perf:update` (and `npm run

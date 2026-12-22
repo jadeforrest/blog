@@ -4,6 +4,8 @@ import fc from "fast-check";
 import {
   assessPerf,
   confirmAlerts,
+  failureReason,
+  finishPerfRun,
   inDarkWake,
   makePerfBudgets,
   medianRun,
@@ -70,7 +72,8 @@ test("noisy kinds alert only on a second consecutive breach; weight at once", ()
   const bytes = { key: "perf:/:bytes", text: "b" };
   const down = { key: "perf:/:unavailable", text: "u" };
   const first = confirmAlerts([score, bytes, down], []);
-  assert.deepEqual(first.confirmed, [bytes, down]);
+  assert.deepEqual(first.confirmed, [bytes]);
+  assert.deepEqual(confirmAlerts([down], first.breached).confirmed, [down]);
   assert.deepEqual(first.breached, ["perf:/:score", "perf:/:bytes", "perf:/:unavailable"]);
   assert.deepEqual(confirmAlerts([score], first.breached).confirmed, [score]);
   // a clean run in between resets the streak
@@ -146,7 +149,7 @@ test("planPerfRun: dark-wake runs skip, and alert once no run found the Mac awak
   assert.ok(skip.note.includes(`dark wake (last run ${at(29, 12)})`));
   const stale = planPerfRun({ lastRun: at(26, 12) }, at(29, 12), true);
   assert.deepEqual(stale.alerts.map((a) => a.key), ["perf:stale"]);
-  assert.match(stale.alerts[0].text, /asleep at every check time/);
+  assert.match(stale.alerts[0].text, /asleep or Lighthouse failed at every check time/);
 });
 
 test("planPerfRun: before any real run, the stale clock starts at the first skip", () => {
@@ -157,4 +160,82 @@ test("planPerfRun: before any real run, the stale clock starts at the first skip
   assert.equal(later.skippingSince, at(20, 8));
   assert.deepEqual(later.alerts.map((a) => a.key), ["perf:stale"]);
   assert.deepEqual(planPerfRun({ skippingSince: at(20, 8) }, at(21, 9), true).alerts, []);
+});
+
+const BUDGETS = {
+  "/": { minScore: 0.9, maxLcpMs: 3000, maxTbtMs: 100, maxCls: 0.05, maxBytes: 500000 },
+  "/p/": { minScore: 0.9, maxLcpMs: 3000, maxTbtMs: 100, maxCls: 0.05, maxBytes: 500000 },
+};
+const GOOD = { score: 0.96, lcpMs: 2400, tbtMs: 0, cls: 0, bytes: 400000 };
+const SLOW = { ...GOOD, score: 0.63, tbtMs: 3804 };
+const DOWN = { key: "perf:/:unavailable", text: "/ Lighthouse could not run; see the log" };
+
+test("finishPerfRun: a page that can't be measured is retried the same day before it alerts", () => {
+  // Dec 22 2026: one busy morning alerted at once and used up the day's run.
+  const before = { sent: {}, breached: [], lastRun: at(21, 8, 30) };
+  const first = finishPerfRun(before, { "/p/": SLOW }, BUDGETS, [DOWN], at(22, 8, 30));
+  assert.deepEqual(first.due, []);
+  assert.deepEqual(first.state.breached, [DOWN.key]); // the overloaded timings don't count
+  assert.equal(first.state.lastRun, at(21, 8, 30));
+  assert.deepEqual(planPerfRun(first.state, at(22, 12), false), { run: true });
+
+  const again = finishPerfRun(first.state, { "/p/": GOOD }, BUDGETS, [DOWN], at(22, 12));
+  assert.deepEqual(again.due, [DOWN]);
+  const third = finishPerfRun(again.state, { "/p/": GOOD }, BUDGETS, [DOWN], at(22, 15, 30));
+  assert.deepEqual(third.due, []); // already sent
+
+  const fine = finishPerfRun(first.state, { "/": GOOD, "/p/": GOOD }, BUDGETS, [], at(22, 12));
+  assert.deepEqual(fine, { due: [], state: { sent: {}, breached: [], lastRun: at(22, 12) } });
+});
+
+test("finishPerfRun: an incomplete run neither confirms nor clears an earlier breach", () => {
+  const slow = finishPerfRun({ sent: {} }, { "/": GOOD, "/p/": SLOW }, BUDGETS, [], at(20, 8));
+  assert.deepEqual(slow.due, []);
+  const partial = finishPerfRun(slow.state, { "/p/": SLOW }, BUDGETS, [DOWN], at(21, 8));
+  assert.deepEqual(partial.due, []);
+  const next = finishPerfRun(partial.state, { "/": GOOD, "/p/": SLOW }, BUDGETS, [], at(21, 12));
+  assert.deepEqual(next.due.map((a) => a.key), ["perf:/p/:score", "perf:/p/:tbt"]);
+});
+
+test("finishPerfRun: page weight still alerts at once from an incomplete run", () => {
+  const heavy = { "/p/": { ...SLOW, bytes: 900000 } };
+  const r = finishPerfRun({ sent: {} }, heavy, BUDGETS, [DOWN], at(20, 8));
+  assert.deepEqual(r.due.map((a) => a.key), ["perf:/p/:bytes"]);
+  assert.equal(r.state.skippingSince, at(20, 8)); // never measured: the stale clock starts
+  const later = finishPerfRun(r.state, {}, BUDGETS, [DOWN], at(21, 8));
+  assert.equal(later.state.skippingSince, at(20, 8));
+});
+
+test("property: lastRun advances exactly when every page was measured", () => {
+  const page = fc.constantFrom(GOOD, SLOW, null);
+  fc.assert(
+    fc.property(fc.array(fc.tuple(page, page), { minLength: 1, maxLength: 8 }), (days) => {
+      let state = { sent: {}, breached: [] };
+      let streak = 0;
+      days.forEach(([home, post], i) => {
+        const now = at(1 + i, 9);
+        const medians = { ...(home && { "/": home }), ...(post && { "/p/": post }) };
+        const down = Object.keys(BUDGETS)
+          .filter((p) => !medians[p])
+          .map((p) => ({ key: `perf:${p}:unavailable`, text: p }));
+        const r = finishPerfRun(state, medians, BUDGETS, down, now);
+        assert.equal(r.state.lastRun, down.length ? state.lastRun : now);
+        streak = home ? 0 : streak + 1;
+        if (streak < 2) assert.ok(!r.due.some((a) => a.key === DOWN.key));
+        if (streak === 2 && !state.sent[DOWN.key]) assert.ok(r.due.some((a) => a.key === DOWN.key));
+        state = r.state;
+      });
+    }),
+  );
+});
+
+test("failureReason names what went wrong, not the command", () => {
+  const message = "Command failed: npx --yes lighthouse@13.5.0 https://x/\nRuntime error";
+  const exited = { message, status: 1, signal: null, stderr: Buffer.from("npm warn old\n\n  Unable to connect to Chrome\n at x") };
+  assert.equal(failureReason(exited), "exit 1: Unable to connect to Chrome");
+  assert.equal(failureReason({ ...exited, stderr: "" }), "exit 1: Command failed: npx --yes lighthouse@13.5.0 https://x/");
+  assert.equal(failureReason({ message: "spawnSync npx ETIMEDOUT", code: "ETIMEDOUT", signal: "SIGTERM" }), "timed out");
+  assert.equal(failureReason({ message, status: null, signal: "SIGKILL" }), "killed by SIGKILL");
+  assert.equal(failureReason(new Error("Lighthouse: NO_FCP")), "Lighthouse: NO_FCP"); // summarize's own error
+  assert.equal(failureReason({ ...exited, stderr: "x".repeat(999) }).length, 300);
 });

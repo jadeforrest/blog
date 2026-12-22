@@ -15,7 +15,8 @@ import {
   PERF_PAGES,
   RUNS,
   assessPerf,
-  confirmAlerts,
+  failureReason,
+  finishPerfRun,
   inDarkWake,
   makePerfBudgets,
   medianRun,
@@ -48,12 +49,12 @@ function lighthouse(url) {
 }
 
 // A failed run (Chrome crash, timeout, no network yet) is dropped; a page
-// with no successful run becomes an "unavailable" alert.
+// with no successful run is "unavailable" (see finishPerfRun).
 function tryLighthouse(url) {
   try {
     return lighthouse(url);
   } catch (err) {
-    console.error(`${url}: Lighthouse run failed: ${String(err.message).split("\n")[0]}`);
+    console.error(`${url}: Lighthouse run failed: ${failureReason(err)}`);
     return null;
   }
 }
@@ -79,7 +80,7 @@ const saveState = (s) => {
 };
 
 // The daily job fires several times a day: Lighthouse runs on the first of
-// those runs in full wake, and skips the rest (see planPerfRun).
+// those runs in full wake that measures every page, and skips the rest (see planPerfRun).
 if (base === PRODUCTION && !update) {
   const plan = planPerfRun(state, now, inDarkWake(systemstate()));
   if (!plan.run) {
@@ -116,15 +117,12 @@ if (update) {
   process.exit(0);
 }
 
-const alerts = [...assessPerf(medians, budgets.lighthouse ?? {}), ...unavailable];
 // On-demand runs against a preview print everything; the daily run against
 // production repeats a standing alert only every few days.
 if (base !== PRODUCTION) {
-  for (const a of alerts) console.log(a.text);
+  for (const a of [...assessPerf(medians, budgets.lighthouse ?? {}), ...unavailable]) console.log(a.text);
   process.exit(0);
 }
-const { confirmed, breached } = confirmAlerts(alerts, state.breached);
-const result = dueAlerts(confirmed, state.sent, now);
-const lastRun = Object.keys(medians).length ? now : state.lastRun;
-saveState({ sent: result.sent, breached, lastRun });
+const result = finishPerfRun(state, medians, budgets.lighthouse ?? {}, unavailable, now);
+saveState(result.state);
 for (const a of result.due) console.log(a.text);

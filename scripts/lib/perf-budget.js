@@ -9,7 +9,7 @@
 // consecutive runs before alerting. Page weight is stable (within 1 KB) and
 // alerts at once.
 
-import { sameLocalDay } from "./usage-watch.js";
+import { dueAlerts, sameLocalDay } from "./usage-watch.js";
 
 export const PERF_PAGES = ["/", "/completed-staff-work/"];
 export const RUNS = 3;
@@ -82,14 +82,52 @@ export function assessPerf(medians, budgets) {
 }
 
 // Kinds that alert on the first breach; the rest need two runs in a row.
-const IMMEDIATE = new Set(["bytes", "unavailable"]);
+const IMMEDIATE = new Set(["bytes"]);
+const kindOf = (alert) => alert.key.split(":").at(-1);
 
 // alerts + the keys that breached on the previous run -> alerts to raise now,
 // and the breached keys to remember for the next run.
 export function confirmAlerts(alerts, previous = []) {
   const seen = new Set(previous);
-  const confirmed = alerts.filter((a) => IMMEDIATE.has(a.key.split(":").at(-1)) || seen.has(a.key));
+  const confirmed = alerts.filter((a) => IMMEDIATE.has(kindOf(a)) || seen.has(a.key));
   return { confirmed, breached: alerts.map((a) => a.key) };
+}
+
+// The daily run's results -> the alerts due now and the state to save.
+// If any page could not be measured, the Mac was probably overloaded (Dec 22
+// 2026: Chrome failed 5 of 6 runs and the sixth measured 3.8 s of blocking
+// time), so the run is incomplete: lastRun stays put, which makes the job's
+// next run that day try again, and the timings it did get neither confirm nor
+// clear earlier breaches. A page alerts as unavailable only when two runs in a
+// row could not measure it.
+export function finishPerfRun(state, medians, budgets, unavailable, now) {
+  const incomplete = unavailable.length > 0;
+  const measured = assessPerf(medians, budgets).filter((a) => !incomplete || IMMEDIATE.has(kindOf(a)));
+  const { confirmed, breached } = confirmAlerts([...measured, ...unavailable], state.breached);
+  const { due, sent } = dueAlerts(confirmed, state.sent, now);
+  if (!incomplete) return { due, state: { sent, breached, lastRun: now } };
+  const earlier = (state.breached ?? []).filter((key) => !key.endsWith(":unavailable"));
+  return {
+    due,
+    state: {
+      ...state,
+      sent: { ...state.sent, ...sent },
+      breached: [...new Set([...earlier, ...breached])],
+      skippingSince: state.lastRun ? undefined : (state.skippingSince ?? now),
+    },
+  };
+}
+
+// Why a Lighthouse command failed, on one line, from execFileSync's error: its
+// message only repeats the command, so prefer the timeout or signal, then the
+// first line Lighthouse wrote to stderr that isn't npm noise.
+export function failureReason(err) {
+  if (err.code === "ETIMEDOUT") return "timed out";
+  if (err.signal) return `killed by ${err.signal}`;
+  const lines = String(err.stderr ?? "").split("\n").map((l) => l.trim());
+  const said = lines.find((l) => l && !/^npm (warn|notice)\b/i.test(l));
+  const why = said ?? String(err.message).split("\n")[0];
+  return (typeof err.status === "number" ? `exit ${err.status}: ${why}` : why).slice(0, 300);
 }
 
 // `pmset -g systemstate` output -> true in a Power Nap dark wake (lid shut,
@@ -107,14 +145,14 @@ export function staleAlerts(lastRun, now) {
   return [
     {
       key: "perf:stale",
-      text: `Lighthouse has not run since ${lastRun.slice(0, 10)}: the Mac was asleep at every check time`,
+      text: `Lighthouse has not run since ${lastRun.slice(0, 10)}: the Mac was asleep or Lighthouse failed at every check time`,
     },
   ];
 }
 
 // Saved state ({ lastRun, skippingSince }), the time and whether the Mac is in
-// a dark wake -> what this run of the job does. Lighthouse runs at most once a
-// local day, on the first run in full wake; dark-wake runs skip it and alert
+// a dark wake -> what this run of the job does. Lighthouse measures at most
+// once a local day, on the first run in full wake that succeeds; dark-wake runs skip it and alert
 // via staleAlerts once no run has found the Mac awake for STALE_DAYS.
 // skippingSince is the stale clock's start before Lighthouse has ever run.
 export function planPerfRun(state, now, darkWake) {
