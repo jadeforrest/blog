@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import sharp from 'sharp';
 import { mdxToEmailHtml } from './kit-mdx-to-html.js';
 
-// Fixtures below contain no tables, so mdxToEmailHtml never launches the
-// Playwright/table-screenshot path — these run fast and offline.
+// Only the table test below has a table, and it passes a fake browser, so
+// Playwright is never launched — these run fast and offline.
 const FRONTMATTER = '---\ntitle: x\n---\n';
 const html = (body) => mdxToEmailHtml(FRONTMATTER + body, 'span-of-control', '/tmp');
 
@@ -30,6 +34,40 @@ test('link rewrite: mailto and fragment hrefs are left untouched', async () => {
   const out = await html('[mail](mailto:a@b.com) and [top](#section)');
   assert.match(out, /href="mailto:a@b\.com"/);
   assert.match(out, /href="#section"/);
+});
+
+test('tables become images in the given public folder, and get no email copy', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-tables-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const [sourceDir, publicDir] = [path.join(root, 'source'), path.join(root, 'public')];
+  fs.mkdirSync(sourceDir);
+  // Wide enough to be copied if it weren't a table image; so is the photo inside the table.
+  const png = await sharp({ create: { width: 2401, height: 10, channels: 3, background: '#fff' } }).png().toBuffer();
+  fs.writeFileSync(path.join(sourceDir, 'photo.png'), png);
+  const pages = [];
+  let closed = 0;
+  const launch = async () => ({
+    newPage: async () => ({
+      setContent: async (content) => pages.push(content),
+      $: async () => ({ screenshot: async ({ path: file }) => fs.writeFileSync(file, png) }),
+      close: async () => {},
+    }),
+    close: async () => closed++,
+  });
+  const table = (cell) => `<table><tr><td>${cell}</td></tr></table>`;
+  const out = await mdxToEmailHtml(
+    `${FRONTMATTER}${table('one')}\n\ntext\n\n${table('<img src="photo.png">')}`,
+    'post',
+    sourceDir,
+    { publicDir, launch }
+  );
+  const image = (n) => `<img src="https://www.rubick.com/post/kit-table-${n}.png" alt="Table" width="1201" />`;
+  assert.ok(out.includes(image(1)) && out.includes(image(2)), out);
+  assert.doesNotMatch(out, /<table/);
+  assert.match(pages[0], /<td style="border:1px solid #555;padding:12px 16px;">one<\/td>/);
+  assert.equal(closed, 1);
+  assert.deepEqual(fs.readdirSync(path.join(publicDir, 'post')), ['kit-table-1.png', 'kit-table-2.png']);
+  assert.deepEqual(fs.readdirSync(sourceDir), ['kit-table-1.png', 'kit-table-2.png', 'photo.png']);
 });
 
 test('SpotifyEpisode becomes a link to the episode (emails cannot play an iframe)', async () => {

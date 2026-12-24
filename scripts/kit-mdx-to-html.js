@@ -29,14 +29,14 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
  * copied into public/ so the absolute rubick.com URL resolves immediately
  * without waiting for the next `npm run dev`/`build` image-copy pass.
  */
-async function renderTablesAsImages(html, slug, sourceDir, publicDir) {
+async function renderTablesAsImages(html, slug, sourceDir, { publicDir, launch }) {
   const tables = html.match(/<table[\s\S]*?<\/table>/g);
   if (!tables) return html;
 
   const publicOutDir = path.join(publicDir, slug);
   fs.mkdirSync(publicOutDir, { recursive: true });
 
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     for (let i = 0; i < tables.length; i++) {
       const tableHtml = tables[i];
@@ -73,9 +73,15 @@ async function renderTablesAsImages(html, slug, sourceDir, publicDir) {
  * sourceDir = the post's source directory (contains index.mdx and its images),
  * used to save any generated table screenshots alongside the post's other assets.
  * Large images are linked as email-sized copies (lib/email-image-copy.js), written to
- * `publicDir`/<slug>/ like the table images. `warn` gets a line per image that can't be read.
+ * `publicDir`/<slug>/ like the table images. `warn` gets a line per image that can't be read,
+ * and `launch` starts the browser that screenshots tables (tests pass a fake).
  */
-export async function mdxToEmailHtml(rawMdx, slug, sourceDir, { publicDir = PUBLIC_DIR, warn = console.warn } = {}) {
+export async function mdxToEmailHtml(
+  rawMdx,
+  slug,
+  sourceDir,
+  { publicDir = PUBLIC_DIR, warn = console.warn, launch = () => chromium.launch() } = {}
+) {
   // 1. Strip frontmatter block
   const withoutFrontmatter = rawMdx.replace(/^---\n[\s\S]*?\n---\n/, '');
 
@@ -167,7 +173,7 @@ export async function mdxToEmailHtml(rawMdx, slug, sourceDir, { publicDir = PUBL
   html = html.replace(/<td(?![^>]*\bstyle=)>/g,
     '<td style="border:1px solid #555;padding:12px 16px;">');
 
-  html = await renderTablesAsImages(html, slug, sourceDir, publicDir);
+  html = await renderTablesAsImages(html, slug, sourceDir, { publicDir, launch });
 
   // After the tables, so an image inside one (now part of a screenshot) gets no unused copy.
   html = await linkEmailCopies(html, { slug, sourceDir, publicDir, warn });

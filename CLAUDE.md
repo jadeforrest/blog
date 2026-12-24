@@ -69,10 +69,25 @@ clipboard for pasting). `node scripts/kit-sync.js [--dry-run] [--publish] [--for
   back later new posts, which would land ahead of it), `[x]` sets `kitExclude: true`.
 - **Publishing**: Kit keeps a content change to a published email as an unpublished change
   until `--publish` sends `published: true`. To publish a change already pushed:
-  `--publish --force --post <slug>`. `--publish` is refused while a post's table PNGs aren't live.
+  `--publish --force --post <slug>`. `--publish` is refused while any local image the email links
+  to (table PNG, email copy or kept original) is uncommitted or unpushed; without it that only
+  warns. The check asks git, not the site: after pushing, wait for the deploy before publishing.
+- **Email image copies**: conversion (dry runs too) links large images as
+  `public/<slug>/<name>-email-<hash8>.jpg|png`, at most 1200 px wide, and writes the ones that
+  don't exist yet; commit and push them. Kept as they are: images up to 100 KB and 1200 px wide,
+  animations, SVGs, remote images, table PNGs, and any whose copy wouldn't be smaller. A changed
+  original gets a new copy name. Never delete, rename or overwrite an original or an old copy:
+  sent emails link to them. Logic: `scripts/lib/email-image-copy.js`.
+- **Heavy emails**: a conversion warns, without blocking, when the local images one email links
+  to total over 500 KB. `node scripts/kit-email-image-report.js [--backups <dir>]` lists every
+  email's image total from the newest `*-outgoing.html` in `scripts/kit-backups/` (what was last
+  sent to Kit or staged by a dry run, not what a conversion would give now). 1 KB is 1000 bytes.
+- **Redoing one post**: emails pushed before the copies existed keep their original links until the
+  post is edited or forced with `node scripts/kit-sync.js --post <slug> --force`. `--post` matches
+  any slug containing the text, so add `--dry-run` first and check which posts it selects.
 - **Hash**: md5 of the file without the Kit bookkeeping lines, prefixed with `SYNC_FORMAT` in
   `scripts/lib/kit-sync-run.js`; bump that when `kit-mdx-to-html.js` output changes and every
-  post becomes due. Hashes the clipboard version wrote still count as in sync.
+  post should become due (the email image copies deliberately didn't). Hashes the clipboard version wrote still count as in sync.
 
 #### Agent readiness (Markdown, llms.txt, robots.txt, JSON-LD)
 - **Markdown twins**: `scripts/build-agent-files.js` runs after `astro build` and writes
