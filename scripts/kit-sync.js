@@ -22,8 +22,9 @@
  *
  * Usage:
  *   node scripts/kit-sync.js [--dry-run] [--publish] [--force] [--post <slug>] [--yes]
- *     --dry-run   plan and inspect only (backups and table PNGs are still written)
- *     --publish   make pushed changes and new emails live (refused while table images aren't)
+ *     --dry-run   plan and inspect only (backups, table PNGs and email image copies are still written)
+ *     --publish   make pushed changes and new emails live (refused while an image the email
+ *                 links to isn't committed and pushed)
  *     --force     push posts whose hash is current too (with --post, just that one)
  *     --yes       skip the record-ids and push confirmations (never the create prompts)
  */
@@ -39,14 +40,16 @@ import { apiGet, apiPost, apiPut, loadApiKey } from './lib/kit-api.js';
 import { askYesNo } from './lib/ask-yes-no.js';
 import { emailsBySlug, loadKitIndex, newEmailSchedule, postSequences } from './lib/kit-post-index.js';
 import { BACKUP_DIR, saveBackup } from './lib/kit-push-run.js';
-import { pendingTableImages, readSyncPosts, runSync, syncPlan } from './lib/kit-sync-run.js';
+import { firstFileSize, imageFiles } from './lib/email-image-links.js';
+import { pendingImages, readSyncPosts, runSync, syncPlan } from './lib/kit-sync-run.js';
 import { kitScheduleProblems } from './lib/kit-schedule-guard.js';
 import { datePrefix, siteToday } from './lib/publish-dates.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.join(__dirname, '..');
 const POSTS_DIR = path.join(REPO_ROOT, 'src', 'content', 'posts');
-const CONTENT_DIR = path.join(REPO_ROOT, 'src', 'content');
+const PUBLIC_DIR = path.join(REPO_ROOT, 'public');
+const CONTENT_DIR =path.join(REPO_ROOT, 'src', 'content');
 const INDEX_CACHE = path.join(__dirname, '.kit-email-index.json');
 
 /** Where new post emails go: "Engineering leadership weekly". */
@@ -120,8 +123,10 @@ async function main() {
     {
       log: (msg) => console.log(msg),
       toHtml: (post) => mdxToEmailHtml(post.raw, post.slug, path.dirname(post.file)),
-      pendingTableImages: (html, post) =>
-        pendingTableImages(html, post, { exists: (p) => fs.existsSync(path.join(REPO_ROOT, p)), git }),
+      pendingImages: (html, post) =>
+        pendingImages(html, post, { exists: (p) => fs.existsSync(path.join(REPO_ROOT, p)), git }),
+      imageSize: (image, post) =>
+        firstFileSize(imageFiles(image, { publicDir: PUBLIC_DIR, slug: post.slug, sourceDir: path.dirname(post.file) })),
       kit: { get, put: (p, body) => apiPut(p, body, apiKey), post: (p, body) => apiPost(p, body, apiKey) },
       backup: (pair, remote, html) => saveBackup(pair, remote, html, { backupDir: BACKUP_DIR }),
       confirm: askYesNo,

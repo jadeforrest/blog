@@ -12,13 +12,14 @@
  * subject, preview text and schedule are left alone. Without `publish`, Kit keeps a pushed
  * change to a published email as an unpublished draft change.
  *
- * deps: { log, toHtml, pendingTableImages, kit: { get, put, post }, backup, confirm, choose,
- *         writeFile }
+ * deps: { log, toHtml, pendingImages, imageSize, kit: { get, put, post }, backup, confirm,
+ *         choose, writeFile }
  */
 
 import crypto from 'crypto';
 import nodeFs from 'fs';
 import path from 'path';
+import { heavyEmailWarning, imageFiles, localImages, measureImages } from './email-image-links.js';
 import { parseFrontmatter } from './frontmatter.js';
 import { formatKitEmails, mergePairs, parseKitEmails } from './kit-post-index.js';
 
@@ -151,52 +152,59 @@ export function describePlan(plan, { publish = false } = {}) {
   return lines;
 }
 
-/**
- * Markdown tables are rendered to PNGs (see kit-mdx-to-html.js) and referenced by absolute
- * rubick.com URL, so they only reach the email once the PNG is live on the site. Returns
- * { count, paths }: how many tables became images, and the repo-relative files that still
- * need to go out (uncommitted, or committed but not pushed). Empty paths means deployed.
- * `exists(repoPath)` and `git(args)` (stdout, '' on error) come from the caller.
- */
-export function pendingTableImages(html, post, { exists, git }) {
-  const files = [...html.matchAll(/src="[^"]*\/(kit-table-\d+\.png)"/g)].map((m) => m[1]);
-  if (files.length === 0) return { count: 0, paths: [] };
-  // Each table lives twice: in the post source dir and in public/ (see CLAUDE.md).
-  const paths = files
-    .flatMap((f) => [path.join('public', post.slug, f), path.join('src', 'content', 'posts', post.dirName, f)])
-    .filter(exists);
-  const pathspec = paths.map((p) => `'${p}'`).join(' ');
-  const shipped = git(`status --porcelain -- ${pathspec}`) === '' && git(`log --oneline @{u}..HEAD -- ${pathspec}`) === '';
-  return { count: files.length, paths: shipped ? [] : paths };
+/** A path as one shell word, left bare when it needs no quoting. */
+const shellWord = (p) => (/^[\w./@+-]+$/.test(p) ? p : `'${p.replaceAll("'", `'\\''`)}'`);
+const shellWords = (paths) => paths.map(shellWord).join(' ');
+
+/** The repo-relative files that must be pushed for rubick.com to serve one image of `post`. */
+function filesToShip(image, post, exists) {
+  const sourceDir = path.join('src', 'content', 'posts', post.dirName);
+  const files = imageFiles(image, { publicDir: 'public', slug: post.slug, sourceDir }).filter(exists);
+  // A table image is written to both places. For the rest, the published file is what the email
+  // loads; one that isn't there yet is copied from the post's folder by the deploy's build.
+  return /^kit-table-\d+\.png$/.test(image.file) ? files : files.slice(0, 1);
 }
 
-const plural = (count, one, many) => (count === 1 ? one : many);
+/**
+ * An email links its images (tables rendered to PNGs, email-sized copies, kept originals) by
+ * absolute rubick.com URL, so they only show once they are on the site. Returns
+ * { count, paths }: how many local images are uncommitted, or committed but not pushed, and
+ * their repo-relative files. This asks git only: none pending means pushed, not deployed.
+ * `exists(repoPath)` and `git(args)` (stdout, '' on error) come from the caller.
+ */
+export function pendingImages(html, post, { exists, git }) {
+  const isPending = (paths) =>
+    paths.length > 0 &&
+    (git(`status --porcelain -- ${shellWords(paths)}`) !== '' || git(`log --oneline @{u}..HEAD -- ${shellWords(paths)}`) !== '');
+  const images = localImages(html).map((image) => filesToShip(image, post, exists));
+  // Usually everything is shipped, which one check of all the files shows.
+  const pending = isPending(images.flat()) ? images.filter(isPending) : [];
+  return { count: pending.length, paths: pending.flat() };
+}
 
-/** Warning shown for a post whose table images aren't on the live site yet. */
-export function tableImageWarning({ count, paths }, slug) {
+/** Warning shown for a post with linked images that aren't committed and pushed. */
+export function unshippedWarning({ count, paths }, slug) {
   const one = count === 1;
-  const it = plural(count, 'it', 'them');
   return [
-    `\n  ⚠ ${one ? 'The table in this post was' : `The ${count} tables in this post were`} rendered as ` +
-      `${plural(count, 'an image', 'images')}, and ${plural(count, "it isn't", "they aren't")} on rubick.com yet.`,
-    `    Kit loads ${it} from the live site, so the Kit preview and any test send will`,
-    `    show ${plural(count, 'a broken image', 'broken images')} until you ship ${it}:`,
-    `\n      git add ${paths.join(' ')}`,
-    `      git commit -m "Add table ${plural(count, 'image', 'images')} for ${slug}"`,
+    `\n  ⚠ ${one ? "1 image this email links to isn't" : `${count} images this email links to aren't`} committed and pushed yet.`,
+    `    Kit loads ${one ? 'it' : 'them'} from rubick.com, so the Kit preview and any test send can show`,
+    `    ${one ? 'a broken image' : 'broken images'} until you push ${one ? 'it' : 'them'} and the deploy finishes:`,
+    `\n      git add ${shellWords(paths)}`,
+    `      git commit -m "Add email ${one ? 'image' : 'images'} for ${slug}"`,
     '      git push\n',
-    `    Pushing an unpublished change is fine — ${plural(count, 'the image fills in by itself', 'the images fill in by themselves')} once the deploy finishes.`,
-    `    --publish is refused until then.`,
+    `    Pushing an unpublished change to Kit is fine. --publish is refused until ${one ? 'the image is' : 'the images are'}`,
+    '    committed and pushed; it does not check the deploy, so wait for that before publishing.',
   ];
 }
 
-/** The end-of-run reminder about unshipped table images; empty when there are none. */
+/** The end-of-run reminder about images not committed and pushed; empty when there are none. */
 export function unshippedReminder(paths) {
   if (paths.length === 0) return [];
   return [
-    '\n⚠ Before publishing: these table images still need to reach the live site,',
-    '  or the emails you just pushed will go out with broken images.',
-    `\n    git add ${[...new Set(paths)].join(' ')}`,
-    '    git commit -m "Add table images for Kit emails"',
+    "\n⚠ Before publishing: these email images aren't committed and pushed yet. Push them and wait",
+    '  for the deploy, or the emails can go out with broken images.',
+    `\n    git add ${shellWords([...new Set(paths)])}`,
+    '    git commit -m "Add images for Kit emails"',
     '    git push',
   ];
 }
@@ -241,13 +249,27 @@ async function recordFound(plan, { dryRun, yes, deps }) {
   return found.length;
 }
 
+/**
+ * A post's email HTML and its images that aren't committed and pushed, which refuse `publish`.
+ * Warns when the email is heavy; that never stops it.
+ */
+async function convertPost(post, { publish, deps }) {
+  const html = await deps.toHtml(post);
+  const size = measureImages(html, (image) => deps.imageSize(image, post));
+  heavyEmailWarning(size, post.slug).forEach((l) => deps.log(l));
+  const images = deps.pendingImages(html, post);
+  if (images.paths.length > 0 && publish) {
+    throw new Error(
+      `images it links to aren't committed and pushed yet: ${images.paths.join(', ')}. ` +
+        'Commit and push them, wait for the deploy, then try again (or drop --publish)'
+    );
+  }
+  return { html, images };
+}
+
 /** Convert one post and fetch + back up each of its emails. Throws on failure. */
 async function inspectPost(item, { publish, deps }) {
-  const html = await deps.toHtml(item.post);
-  const images = deps.pendingTableImages(html, item.post);
-  if (images.paths.length > 0 && publish) {
-    throw new Error(`its table images aren't on rubick.com yet; push them first or drop --publish`);
-  }
+  const { html, images } = await convertPost(item.post, { publish, deps });
   const remotes = [];
   for (const pair of item.pairs) {
     const res = await deps.kit.get(emailPath(pair));
@@ -279,7 +301,7 @@ async function inspectAll(pushes, { publish, deps }) {
     const inspected = await inspectPost(item, { publish, deps });
     deps.log(`\n${item.post.slug}`);
     for (const { pair, remote } of inspected.remotes) describeRemote(pair, remote, inspected.html).forEach((l) => deps.log(`  ${l}`));
-    if (inspected.images.paths.length > 0) tableImageWarning(inspected.images, item.post.slug).forEach((l) => deps.log(l));
+    if (inspected.images.paths.length > 0) unshippedWarning(inspected.images, item.post.slug).forEach((l) => deps.log(l));
     return inspected;
   });
 }
@@ -312,9 +334,7 @@ async function runPushes(plan, { dryRun, publish, yes, deps }) {
 
 /** POST a new email for a post at the end of `sequenceId`, then record it. */
 async function createEmail(item, { sequenceId, schedule, publish, deps }) {
-  const html = await deps.toHtml(item.post);
-  const images = deps.pendingTableImages(html, item.post);
-  if (images.paths.length > 0 && publish) throw new Error("its table images aren't on rubick.com yet");
+  const { html, images } = await convertPost(item.post, { publish, deps });
   const body = { subject: String(item.post.data.title ?? item.post.slug), content: html, ...schedule, published: publish };
   const res = await deps.kit.post(`/sequences/${sequenceId}/emails`, body);
   const pairs = [{ sequenceId, emailId: (res.email ?? res).id }];

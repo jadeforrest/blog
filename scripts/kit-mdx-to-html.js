@@ -11,11 +11,12 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
+import { linkEmailCopies } from './lib/email-image-copy.js';
+import { mapImageSrcs, SITE_URL } from './lib/email-image-links.js';
 import { spotifyEpisodeToMarkdown } from './lib/spotify-embed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const SITE_URL = 'https://www.rubick.com';
 
 /**
  * Kit's editor strips <style> blocks and class-based CSS on paste, which
@@ -28,14 +29,14 @@ const SITE_URL = 'https://www.rubick.com';
  * copied into public/ so the absolute rubick.com URL resolves immediately
  * without waiting for the next `npm run dev`/`build` image-copy pass.
  */
-async function renderTablesAsImages(html, slug, sourceDir) {
+async function renderTablesAsImages(html, slug, sourceDir, { publicDir, launch }) {
   const tables = html.match(/<table[\s\S]*?<\/table>/g);
   if (!tables) return html;
 
-  const publicOutDir = path.join(PUBLIC_DIR, slug);
+  const publicOutDir = path.join(publicDir, slug);
   fs.mkdirSync(publicOutDir, { recursive: true });
 
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     for (let i = 0; i < tables.length; i++) {
       const tableHtml = tables[i];
@@ -71,8 +72,16 @@ async function renderTablesAsImages(html, slug, sourceDir) {
  * slug = the clean slug without date prefix (e.g. "equity-benefits-everyone")
  * sourceDir = the post's source directory (contains index.mdx and its images),
  * used to save any generated table screenshots alongside the post's other assets.
+ * Large images are linked as email-sized copies (lib/email-image-copy.js), written to
+ * `publicDir`/<slug>/ like the table images. `warn` gets a line per image that can't be read,
+ * and `launch` starts the browser that screenshots tables (tests pass a fake).
  */
-export async function mdxToEmailHtml(rawMdx, slug, sourceDir) {
+export async function mdxToEmailHtml(
+  rawMdx,
+  slug,
+  sourceDir,
+  { publicDir = PUBLIC_DIR, warn = console.warn, launch = () => chromium.launch() } = {}
+) {
   // 1. Strip frontmatter block
   const withoutFrontmatter = rawMdx.replace(/^---\n[\s\S]*?\n---\n/, '');
 
@@ -141,10 +150,9 @@ export async function mdxToEmailHtml(rawMdx, slug, sourceDir) {
   // Astro <Image> components are already resolved to absolute URLs above, but
   // plain markdown images (![alt](file.png)) come out of remark with a relative
   // src, which resolves against app.kit.com once pasted into the Kit editor.
-  html = html.replace(/<img([^>]*?)\ssrc="([^"]+)"/g, (match, before, src) => {
-    if (/^(https?:)?\/\//.test(src) || src.startsWith('/')) return match;
-    return `<img${before} src="${SITE_URL}/${slug}/${src}"`;
-  });
+  html = mapImageSrcs(html, (src) =>
+    /^(https?:)?\/\//.test(src) || src.startsWith('/') ? src : `${SITE_URL}/${slug}/${src}`
+  );
 
   // Rewrite relative <a> href attributes to absolute rubick.com URLs.
   // Internal links in posts are root-relative (e.g. [x](/some-post/)), but an
@@ -165,7 +173,10 @@ export async function mdxToEmailHtml(rawMdx, slug, sourceDir) {
   html = html.replace(/<td(?![^>]*\bstyle=)>/g,
     '<td style="border:1px solid #555;padding:12px 16px;">');
 
-  html = await renderTablesAsImages(html, slug, sourceDir);
+  html = await renderTablesAsImages(html, slug, sourceDir, { publicDir, launch });
+
+  // After the tables, so an image inside one (now part of a screenshot) gets no unused copy.
+  html = await linkEmailCopies(html, { slug, sourceDir, publicDir, warn });
 
   // 4. Wrap with share-link paragraphs
   const postUrl = `${SITE_URL}/${slug}/`;

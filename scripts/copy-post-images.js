@@ -7,8 +7,10 @@ import sharp from "sharp";
  * Makes images accessible at /[slug]/[image.png] and creates image-metadata.json
  * with dimensions for responsive loading.
  *
- * NOTE: All image optimization is now handled by Astro's native Image component.
- * This script only copies original images and collects metadata.
+ * This script only copies original images and collects metadata; it resizes nothing. Astro's
+ * Image component optimizes images for the website's pages. Kit emails link files in public/
+ * directly, so kit-mdx-to-html.js writes email-sized copies there (`<name>-email-<hash8>`, see
+ * lib/email-image-copy.js).
  *
  * Options:
  *   --force   Force copy all images even if they exist

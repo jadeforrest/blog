@@ -10,15 +10,15 @@ import {
   describeRemote,
   hashableContent,
   legacyHash,
-  pendingTableImages,
+  pendingImages,
   readSyncPosts,
   runSync,
   setFrontmatter,
   syncHash,
   syncPlan,
   syncStatus,
-  tableImageWarning,
   unshippedReminder,
+  unshippedWarning,
 } from "./kit-sync-run.js";
 
 const raw = (fm, body = "Body") =>
@@ -171,54 +171,82 @@ test("describeRemote warns when Kit already holds unpublished changes", () => {
   assert.equal(describeRemote({ sequenceId: 1, emailId: 2 }, { subject: "S" }, "").length, 2);
 });
 
-// --- messages and table images ---
+// --- messages and unshipped images ---
 
-test("tableImageWarning: singular and plural wording", () => {
-  const one = tableImageWarning({ count: 1, paths: ["p/a.png"] }, "slug").join("\n");
-  assert.match(one, /The table in this post was rendered as an image, and it isn't on rubick.com yet/);
-  assert.match(one, /git commit -m "Add table image for slug"/);
-  assert.match(one, /the image fills in by itself/);
-  assert.match(one, /--publish is refused until then/);
-  const two = tableImageWarning({ count: 2, paths: ["a", "b"] }, "slug").join("\n");
-  assert.match(two, /The 2 tables in this post were rendered as images, and they aren't/);
-  assert.match(two, /the images fill in by themselves/);
+test("unshippedWarning: singular and plural wording", () => {
+  const one = unshippedWarning({ count: 1, paths: ["p/a.png"] }, "slug").join("\n");
+  assert.match(one, /1 image this email links to isn't committed and pushed yet/);
+  assert.match(one, /Kit loads it from[^]*a broken image until you push it and the deploy finishes/);
+  assert.match(one, /git add p\/a\.png\n[^]*git commit -m "Add email image for slug"/);
+  assert.match(one, /refused until the image is\n[^]*does not check the deploy/);
+  const two = unshippedWarning({ count: 2, paths: ["a", "it's b"] }, "slug").join("\n");
+  assert.match(two, /2 images this email links to aren't committed/);
+  assert.match(two, /Kit loads them from[^]*broken images until you push them/);
+  assert.match(two, /"Add email images for slug"[^]*refused until the images are/);
+  assert.ok(two.includes("git add a 'it'\\''s b'\n"));
 });
 
 test("unshippedReminder: nothing when shipped, de-duplicated paths otherwise", () => {
   assert.deepEqual(unshippedReminder([]), []);
-  assert.ok(unshippedReminder(["a", "b", "a"]).includes("\n    git add a b"));
+  const lines = unshippedReminder(["a", "b", "a"]);
+  assert.ok(lines.includes("\n    git add a b"));
+  assert.match(lines.join("\n"), /aren't committed and pushed yet[^]*wait\n  for the deploy/);
 });
 
-const TABLE_HTML = '<img src="https://www.rubick.com/x/kit-table-1.png"><img src="https://www.rubick.com/x/kit-table-2.png">';
+const link = (...names) => names.map((n) => `<img src="https://www.rubick.com/x/${n}">`).join("");
+const TABLES = link("kit-table-1.png", "kit-table-2.png");
+const SOURCE = "src/content/posts/2026-11-01--x";
+const inPublic = (f) => f.startsWith("public/");
 
-test("pendingTableImages: no tables means nothing to check", () => {
+/** git that finds `dirty` files uncommitted and `unpushed` ones only in local commits. */
+const fakeGit = ({ dirty = [], unpushed = [] }) => (cmd) =>
+  (cmd.startsWith("status --porcelain -- ") ? dirty : cmd.startsWith("log --oneline @{u}..HEAD -- ") ? unpushed : assert.fail(cmd))
+    .filter((f) => cmd.includes(`${f}`))
+    .join("\n");
+
+test("pendingImages: git isn't asked when there is no local image or no file for it", () => {
   const git = () => assert.fail("git should not run");
-  assert.deepEqual(pendingTableImages("<p>hi</p>", post("x"), { exists: () => true, git }), { count: 0, paths: [] });
+  const none = { count: 0, paths: [] };
+  assert.deepEqual(pendingImages('<p>hi</p><img src="https://e.com/a.png">', post("x"), { exists: () => true, git }), none);
+  assert.deepEqual(pendingImages(link("gone.png"), post("x"), { exists: () => false, git }), none);
 });
 
-test("pendingTableImages: shipped tables need nothing; uncommitted or unpushed ones are listed", () => {
-  const p = post("x");
-  const exists = (f) => f.startsWith("public/");
-  const gitWith = (status, log) => (cmd) => (cmd.startsWith("status") ? status : log);
-  assert.deepEqual(pendingTableImages(TABLE_HTML, p, { exists, git: gitWith("", "") }), { count: 2, paths: [] });
-  const expected = { count: 2, paths: ["public/x/kit-table-1.png", "public/x/kit-table-2.png"] };
-  assert.deepEqual(pendingTableImages(TABLE_HTML, p, { exists, git: gitWith("?? f", "") }), expected);
-  assert.deepEqual(pendingTableImages(TABLE_HTML, p, { exists, git: gitWith("", "abc commit") }), expected);
+test("pendingImages: tables, copies and kept originals are listed when uncommitted or unpushed", () => {
+  const names = ["kit-table-1.png", "a-email-01234567.jpg", "kept.png", "fine.png"];
+  const files = names.map((n) => `public/x/${n}`);
+  const pending = (state) => pendingImages(link(...names), post("x"), { exists: inPublic, git: fakeGit(state) });
+  assert.deepEqual(pending({}), { count: 0, paths: [] });
+  for (const f of files) {
+    assert.deepEqual(pending({ dirty: [f] }), { count: 1, paths: [f] });
+    assert.deepEqual(pending({ unpushed: [f] }), { count: 1, paths: [f] });
+  }
+  assert.deepEqual(pending({ dirty: [files[0]], unpushed: [files[2]] }), { count: 2, paths: [files[0], files[2]] });
 });
 
-test("pendingTableImages: checks both copies of each table", () => {
-  const seen = [];
-  pendingTableImages(TABLE_HTML.split("><")[0] + ">", post("x"), { exists: (f) => seen.push(f) && true, git: () => "" });
-  assert.deepEqual(seen, ["public/x/kit-table-1.png", "src/content/posts/2026-11-01--x/kit-table-1.png"]);
+test("pendingImages: a table needs both its files, another image the one it is served from", () => {
+  const both = [`public/x/kit-table-1.png`, `${SOURCE}/kit-table-1.png`];
+  const git = fakeGit({ dirty: [both[1], `${SOURCE}/a.png`] });
+  assert.deepEqual(pendingImages(link("kit-table-1.png"), post("x"), { exists: () => true, git }), { count: 1, paths: both });
+  // Published already: the source file's state doesn't matter.
+  assert.deepEqual(pendingImages(link("a.png"), post("x"), { exists: () => true, git }).paths, []);
+  // Not published yet: the build copies it from the source file, so that has to be pushed.
+  assert.deepEqual(pendingImages(link("a.png"), post("x"), { exists: (f) => !inPublic(f), git }), { count: 1, paths: [`${SOURCE}/a.png`] });
+});
+
+test("pendingImages quotes file names for the shell", () => {
+  const cmds = [];
+  pendingImages(link("it's%20$HOME.png"), post("x"), { exists: inPublic, git: (c) => (cmds.push(c), "") });
+  assert.equal(cmds[0], "status --porcelain -- 'public/x/it'\\''s $HOME.png'");
 });
 
 // --- running ---
 
 /**
  * Fake deps over an in-memory Kit. `confirms` / `choices` are the answers in order;
- * `failPut` makes PUTs to that email id throw; `images` is what pendingTableImages returns.
+ * `failPut` makes PUTs to that email id throw; `images` is what pendingImages returns; `html`
+ * is added to each converted post and every image in it is `imageBytes` long.
  */
-function fakeDeps({ confirms = [], choices = [], failPut = null, images = { count: 0, paths: [] }, remote = {} } = {}) {
+function fakeDeps({ confirms = [], choices = [], failPut = null, images = { count: 0, paths: [] }, remote = {}, html = "", imageBytes = 0 } = {}) {
   const calls = { logs: [], gets: [], puts: [], posts: [], writes: {}, backups: [], prompts: [] };
   const confirmQ = [...confirms];
   const choiceQ = [...choices];
@@ -226,9 +254,10 @@ function fakeDeps({ confirms = [], choices = [], failPut = null, images = { coun
     log: (m) => calls.logs.push(m),
     toHtml: async (p) => {
       if (p.slug.includes("broken")) throw new Error("bad mdx");
-      return `<p>${p.slug}</p>`;
+      return `<p>${p.slug}</p>${html}`;
     },
-    pendingTableImages: () => images,
+    pendingImages: typeof images === "function" ? images : () => images,
+    imageSize: () => imageBytes,
     kit: {
       get: async (p) => (calls.gets.push(p), { email: { subject: "S", published: true, content: "old", ...remote } }),
       put: async (p, body) => {
@@ -303,14 +332,51 @@ test("runSync: a conversion error fails that post before anything is fetched", a
   assert.deepEqual([calls.gets, result.failed[0].error], [[], "bad mdx"]);
 });
 
-test("runSync: unshipped table images warn, and refuse --publish", async () => {
-  const images = { count: 1, paths: ["public/a/kit-table-1.png"] };
-  const draft = await run([post("a", { emails: "1/2" })], { yes: true }, { images });
-  assert.equal(draft.calls.puts.length, 1);
-  assert.match(draft.calls.logs.join("\n"), /Before publishing: these table images/);
-  const live = await run([post("a", { emails: "1/2" })], { yes: true, publish: true }, { images });
-  assert.deepEqual(live.calls.puts, []);
-  assert.match(live.result.failed[0].error, /table images aren't on rubick.com yet/);
+test("runSync: an unshipped table, copy or kept original warns, and refuses --publish", async () => {
+  for (const name of ["kit-table-1.png", "a-email-01234567.jpg", "kept.png"]) {
+    for (const state of ["dirty", "unpushed"]) {
+      const check = (git) => ({ html: link(name), images: (html, p) => pendingImages(html, p, { exists: inPublic, git: fakeGit(git) }) });
+      const pending = check({ [state]: [`public/x/${name}`] });
+      const mapped = () => [post("x", { emails: "1/2" })];
+
+      const draft = await run(mapped(), { yes: true }, pending);
+      assert.equal(draft.calls.puts.length, 1);
+      const logs = draft.calls.logs.join("\n");
+      assert.match(logs, /1 image this email links to isn't committed and pushed/);
+      assert.match(logs, /Before publishing: these email images/);
+
+      const live = await run(mapped(), { yes: true, publish: true }, pending);
+      assert.deepEqual([live.calls.puts, live.calls.gets], [[], []]);
+      assert.ok(live.result.failed[0].error.startsWith(`images it links to aren't committed and pushed yet: public/x/${name}. `));
+
+      const shipped = await run(mapped(), { yes: true, publish: true }, check({}));
+      assert.equal(shipped.calls.puts.length, 1);
+      assert.doesNotMatch(shipped.calls.logs.join("\n"), /committed and pushed/);
+    }
+  }
+});
+
+test("runSync creates: an unshipped image refuses --publish, and only warns without it", async () => {
+  const images = { count: 1, paths: ["public/a/kept.png"] };
+  const live = await run([post("a")], { publish: true }, { images, choices: ["y"] });
+  assert.deepEqual(live.calls.posts, []);
+  assert.match(live.result.failed[0].error, /aren't committed and pushed yet: public\/a\/kept\.png/);
+  const draft = await run([post("a")], {}, { images, choices: ["y"] });
+  assert.equal(draft.calls.posts.length, 1);
+  assert.match(draft.calls.logs.join("\n"), /git add public\/a\/kept\.png/);
+});
+
+test("runSync: over 500,000 bytes of local images warns without blocking a push or a create", async () => {
+  const html = link("a.png", "a.png", "b.png") + '<img src="https://e.com/huge.png">';
+  const heavy = /The images in the email for x total 501 KB \(over 500 KB\)[^]*x\/a\.png/;
+  for (const [imageBytes, warns] of [[250_000, false], [250_001, true]]) {
+    const pushed = await run([post("x", { emails: "1/2" })], { yes: true, publish: true }, { html, imageBytes });
+    assert.equal(pushed.calls.puts.length, 1);
+    assert.equal(heavy.test(pushed.calls.logs.join("\n")), warns);
+    const created = await run([post("x")], {}, { html, imageBytes, choices: ["y"] });
+    assert.equal(created.calls.posts.length, 1);
+    assert.equal(heavy.test(created.calls.logs.join("\n")), warns);
+  }
 });
 
 test("runSync creates: yes posts a draft with the title and schedule, x excludes, n stops the rest", async () => {
