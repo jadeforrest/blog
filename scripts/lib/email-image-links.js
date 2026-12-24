@@ -1,9 +1,10 @@
 /**
  * The images an email's HTML links to, and which files of this repository they are. Shared by
  * the converter (email-image-copy.js), the pre-push checks (kit-sync-run.js) and the size
- * report (email-image-report.js). Reads nothing but file sizes, through an injected function.
+ * report (email-image-report.js). Reads nothing but file sizes.
  */
 
+import fs from 'fs';
 import path from 'path';
 
 export const SITE_URL = 'https://www.rubick.com';
@@ -71,6 +72,12 @@ export function localImages(html) {
 export function imageFiles(image, { publicDir, slug, sourceDir }) {
   const published = path.join(publicDir, image.rel);
   return image.slug === slug && slug ? [published, path.join(sourceDir, image.file)] : [published];
+}
+
+/** The size in bytes of the first of `files` that exists, or null when none does. */
+export function firstFileSize(files) {
+  const file = files.find((f) => fs.existsSync(f));
+  return file ? fs.statSync(file).size : null;
 }
 
 /**
