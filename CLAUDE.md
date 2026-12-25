@@ -156,7 +156,7 @@ lazy-scripts.js (added Dec 2026) measured 2026-12-05, incremental run: 100.00, 4
 survivors.
 
 feed-html.js (81.82, 4 survivors, three of them variants of the import-stripping regex) and
-post-images.js (98.00, 1 survivor: the import regex's `^`) added and measured 2026-12-25.
+post-urls.js (98.48, 1 survivor: the import regex's `^`) added and measured 2026-12-25.
 
 perf-budget.js and usage-watch.js re-measured 2026-11-30 after `planPerfRun`/`sameLocalDay`
 (both fully killed); perf-budget's survivors are in `summarize`, `median`, `assessPerf` and the
@@ -313,8 +313,9 @@ runs, so a flapping alert isn't re-notified within the day. It notifies on:
 ### Key Features
 - **Search**: Pagefind integration (`npx pagefind --site dist` during build)
 - **RSS**: Generated at `src/pages/rss.xml.ts`; post bodies go through `scripts/lib/feed-html.js`.
-  Images link the originals at `/<slug>/<file>` (`scripts/lib/post-images.js`, shared with the Kit
-  email converter), and a test over every real post fails if one is lost or has no published file.
+  Images link the originals at `/<slug>/<file>` and links get the domain (`scripts/lib/post-urls.js`,
+  shared with the Kit email converter), and a test over every real post fails if an image is lost or
+  has no published file, or a link is relative.
 - **Sitemap**: Automatic via `@astrojs/sitemap`
 - **MDX support**: Uses `remarkSmartypants` for typography
 - **Images**: Astro's native Image component for optimization and responsive images

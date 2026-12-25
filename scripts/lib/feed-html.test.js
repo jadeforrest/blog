@@ -5,7 +5,7 @@ import path from "path";
 import fc from "fast-check";
 import { postToFeedHtml } from "./feed-html.js";
 import { imageSrcs, localImage } from "./email-image-links.js";
-import { absoluteImageSrcs, replaceImageComponents } from "./post-images.js";
+import { absoluteImageSrcs, absoluteLinkHrefs, replaceImageComponents } from "./post-urls.js";
 
 const BASE = "https://www.rubick.com/a-post";
 const POSTS = "src/content/posts";
@@ -59,6 +59,17 @@ test("imports are recognised with any spacing, quotes or semicolon, but not mid-
   assert.equal(postToFeedHtml("We import tea from 'China'", "a-post"), "<p>We import tea from &#39;China&#39;</p>\n");
 });
 
+test("links get the domain, or the post's folder; absolute, mail, phone and anchor links stay", () => {
+  const html = postToFeedHtml("[a](/b/) [c](d.pdf)", "a-post");
+  assert.equal(html, `<p><a href="https://www.rubick.com/b/">a</a> <a href="${BASE}/d.pdf">c</a></p>\n`);
+  assert.equal(absoluteLinkHrefs(`<a class="x" href="/b/">`, "a-post"), `<a class="x" href="https://www.rubick.com/b/">`);
+  assert.equal(absoluteLinkHrefs(`<a href="/b/#c">`, "a-post"), `<a href="https://www.rubick.com/b/#c">`);
+  assert.equal(absoluteLinkHrefs(`<a href="a//b#c">`, "a-post"), `<a href="${BASE}/a//b#c">`);
+  for (const href of ["https://x.com/", "http://x.com/", "//x.com/", "mailto:a@example.com", "tel:+15035550100", "#fn1"]) {
+    assert.equal(absoluteLinkHrefs(`<a href="${href}">`, "a-post"), `<a href="${href}">`);
+  }
+});
+
 test("property: every imported image ends up in the feed, in order, with an absolute URL", () => {
   const name = fc.stringMatching(/^[a-z][a-zA-Z0-9]{0,8}$/);
   const alt = fc.stringMatching(/^[a-zA-Z0-9 ',.-]{0,20}$/);
@@ -82,13 +93,16 @@ const posts = fs.readdirSync(POSTS).flatMap((dir) => {
   return [{ dir, slug, body: fs.readFileSync(file, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "") }];
 });
 
-test("every image in every real post reaches the feed with an absolute URL", () => {
+test("every image in every real post reaches the feed with an absolute URL, and so does every link", () => {
   assert.ok(posts.length > 100);
   for (const { slug, body } of posts) {
     const written = body.match(/<Image\s|<img\s|!\[[^\]]*\]\(/g) ?? [];
     const html = postToFeedHtml(body, slug);
     assert.equal((html.match(/<img\b/g) ?? []).length, written.length, `${slug}: an image was lost`);
     for (const src of imageSrcs(html)) assert.match(src, /^https:\/\//, slug);
+    for (const [, href] of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) {
+      assert.match(href, /^(https?:\/\/|mailto:|tel:|#)/, slug);
+    }
   }
 });
 

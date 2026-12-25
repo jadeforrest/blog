@@ -1,5 +1,5 @@
 /**
- * Post images as absolute URLs, for outputs that Astro doesn't render: the RSS feed
+ * A post's images and links as absolute URLs, for outputs read away from the site: the RSS feed
  * (feed-html.js) and Kit emails (kit-mdx-to-html.js). copy-post-images.js publishes each post's
  * images at /<slug>/<file>, so those URLs stay valid across builds, unlike Astro's hashed ones.
  */
@@ -33,4 +33,13 @@ export function absoluteImageSrcs(html, slug) {
   return mapImageSrcs(html, (src) =>
     /^(https?:\/)?\//.test(src) ? src : `${SITE_URL}/${slug}/${src}`
   );
+}
+
+/** `html` with root-relative links given the domain, and relative ones the post's own folder. */
+export function absoluteLinkHrefs(html, slug) {
+  return html.replace(/<a([^>]*?)\shref="([^"]+)"/g, (match, before, href) => {
+    if (/^((https?:)?\/\/|mailto:|tel:|#)/.test(href)) return match;
+    const path = href.startsWith('/') ? href : `/${slug}/${href}`;
+    return `<a${before} href="${SITE_URL}${path}"`;
+  });
 }

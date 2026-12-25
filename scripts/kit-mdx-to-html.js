@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { linkEmailCopies } from './lib/email-image-copy.js';
 import { SITE_URL } from './lib/email-image-links.js';
-import { absoluteImageSrcs, replaceImageComponents } from './lib/post-images.js';
+import { absoluteImageSrcs, absoluteLinkHrefs, replaceImageComponents } from './lib/post-urls.js';
 import { spotifyEpisodeToMarkdown } from './lib/spotify-embed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -130,11 +130,7 @@ export async function mdxToEmailHtml(
   // email has no base URL, so a client turns "/some-post/" into the bare host
   // "http://some-post/". Prepend the domain for root-relative hrefs, and the
   // domain + slug for bare relative hrefs (e.g. links to a sibling image file).
-  html = html.replace(/<a([^>]*?)\shref="([^"]+)"/g, (match, before, href) => {
-    if (/^(https?:)?\/\//.test(href) || /^(mailto:|tel:|#)/.test(href)) return match;
-    if (href.startsWith('/')) return `<a${before} href="${SITE_URL}${href}"`;
-    return `<a${before} href="${SITE_URL}/${slug}/${href}"`;
-  });
+  html = absoluteLinkHrefs(html, slug);
 
   // Add inline borders/padding so the table renders cleanly in the screenshot below.
   html = html.replace(/<table(?![^>]*\bstyle=)([^>]*)>/g,
