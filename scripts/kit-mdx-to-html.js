@@ -12,7 +12,8 @@ import { fileURLToPath } from 'url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { linkEmailCopies } from './lib/email-image-copy.js';
-import { mapImageSrcs, SITE_URL } from './lib/email-image-links.js';
+import { SITE_URL } from './lib/email-image-links.js';
+import { absoluteImageSrcs, replaceImageComponents } from './lib/post-images.js';
 import { spotifyEpisodeToMarkdown } from './lib/spotify-embed.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -88,39 +89,11 @@ export async function mdxToEmailHtml(
   // 2. Pre-process MDX-specific syntax
   let markdown = withoutFrontmatter;
 
+  // <Image> components become plain <img> tags; this reads the imports, so it comes first.
+  markdown = replaceImageComponents(markdown, slug);
+
   // Remove import statements
   markdown = markdown.replace(/^import\s+.*$/gm, '');
-
-  // Replace Astro <Image> components with plain <img> tags
-  // Handles: <Image src={varName} alt="..." width={400} class="..." />
-  // We need to resolve the variable name to a filename.
-  // First, collect import mappings: import myImage from './my-image.jpg'
-  const importMap = {};
-  for (const match of rawMdx.matchAll(/^import\s+(\w+)\s+from\s+['"]\.\/([^'"]+)['"]/gm)) {
-    importMap[match[1]] = match[2]; // e.g. { myImage: 'my-image.jpg' }
-  }
-
-  // Replace <Image src={varName} ... /> or <Image src={varName} ...>
-  markdown = markdown.replace(
-    /<Image\s([^>]*?)\/?>(?:<\/Image>)?/gs,
-    (match, attrs) => {
-      const srcMatch = attrs.match(/src=\{(\w+)\}/);
-      const altMatch = attrs.match(/alt=["']([^"']*)["']/);
-      const widthMatch = attrs.match(/width=\{?(\d+)\}?/);
-
-      if (!srcMatch) return ''; // can't resolve, drop it
-
-      const varName = srcMatch[1];
-      const filename = importMap[varName];
-      if (!filename) return ''; // unknown var, drop it
-
-      const src = `${SITE_URL}/${slug}/${filename}`;
-      const alt = altMatch ? altMatch[1] : '';
-      const width = widthMatch ? ` width="${widthMatch[1]}"` : '';
-
-      return `<img src="${src}" alt="${alt}"${width} />`;
-    }
-  );
 
   // Email clients don't run iframes: a Spotify player becomes a link to the episode.
   markdown = markdown.replace(/<SpotifyEpisode\b[^>]*\/>/g, spotifyEpisodeToMarkdown);
@@ -150,9 +123,7 @@ export async function mdxToEmailHtml(
   // Astro <Image> components are already resolved to absolute URLs above, but
   // plain markdown images (![alt](file.png)) come out of remark with a relative
   // src, which resolves against app.kit.com once pasted into the Kit editor.
-  html = mapImageSrcs(html, (src) =>
-    /^(https?:)?\/\//.test(src) || src.startsWith('/') ? src : `${SITE_URL}/${slug}/${src}`
-  );
+  html = absoluteImageSrcs(html, slug);
 
   // Rewrite relative <a> href attributes to absolute rubick.com URLs.
   // Internal links in posts are root-relative (e.g. [x](/some-post/)), but an
