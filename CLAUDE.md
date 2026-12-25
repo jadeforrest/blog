@@ -312,7 +312,7 @@ runs, so a flapping alert isn't re-notified within the day. It notifies on:
 
 ### Key Features
 - **Search**: Pagefind integration (`npx pagefind --site dist` during build)
-- **RSS**: Generated at `src/pages/rss.xml.ts`; post bodies go through `scripts/lib/feed-html.js`.
+- **RSS**: Generated at `src/pages/rss.xml.ts` (newest 20 posts, full text); post bodies go through `scripts/lib/feed-html.js`.
   Images link the originals at `/<slug>/<file>` and links get the domain (`scripts/lib/post-urls.js`,
   shared with the Kit email converter), and a test over every real post fails if an image is lost or
   has no published file, or a link is relative.

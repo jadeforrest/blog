@@ -3,8 +3,11 @@ import { getPublishedPosts } from "../utils/posts";
 import type { APIContext } from "astro";
 import { postToFeedHtml } from "../../scripts/lib/feed-html.js";
 
+// Newest posts only: with every post since 2007 the feed was 1.4 MB. Older ones are on the site.
+const FEED_POSTS = 20;
+
 export async function GET(context: APIContext) {
-  const posts = await getPublishedPosts();
+  const posts = (await getPublishedPosts()).slice(0, FEED_POSTS);
 
   return rss({
     title: "Jade Rubick - Engineering Leadership",
