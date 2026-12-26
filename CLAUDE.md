@@ -260,7 +260,7 @@ change`. Rules live in `scripts/lib/cost-gate.js`:
   its timings are ignored, and it alerts as unavailable only on a second incomplete run in a row
   (`finishPerfRun`). A run in a
   Power Nap dark wake (lid shut; `pmset -g systemstate` lacks Graphics) skips Lighthouse: it timed
-  out there (Oct 23 2026). The job fires four times a day so one run lands in full wake, and
+  out there (Oct 23 2026). The job fires hourly from 08:30 to 21:30 so one run lands in full wake, and
   Lighthouse runs until one of those has measured every page that local day (`planPerfRun`). It alerts only after 3
   days with no complete run (`lastRun` in `perf-state.json`). The daily job
   below runs it, so it happens without anyone remembering. On demand: `npm run perf`
@@ -271,7 +271,7 @@ change`. Rules live in `scripts/lib/cost-gate.js`:
 
 ## Production cost watch (daily)
 
-`scripts/usage-watch.sh` runs at 08:30, 12:00, 15:30 and 19:00 via launchd
+`scripts/usage-watch.sh` runs hourly from 08:30 to 21:30 via launchd
 (`com.jade.rubick-usage-watch`; the plist is in Jade's private `ops` repo, like the other launchd
 jobs) under job-wrapper. It runs `scripts/usage-watch.js` and the Lighthouse check above, each of
 which does its work once a local day (`lastCheck`/`lastRun` in state) and exits early on later
