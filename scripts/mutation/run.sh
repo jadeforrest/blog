@@ -22,4 +22,4 @@ env -i \
   LANG="${LANG:-en_US.UTF-8}" \
   TERM="${TERM:-dumb}" \
   NODE_OPTIONS="--import=$root/scripts/mutation/net-guard.mjs" \
-  "$root/node_modules/.bin/stryker" run "$@"
+  "$root/node_modules/.bin/stryker" run --concurrency "${KLOD_JOBS:-6}" "$@"
