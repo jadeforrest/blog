@@ -109,14 +109,14 @@ clipboard for pasting). `node scripts/kit-sync.js [--dry-run] [--publish] [--for
   via BaseLayout's `jsonLd` prop (homepage: Person/Organization/WebSite; posts: BlogPosting).
 - Check locally: `curl -s -H "Accept: text/markdown" https://www.rubick.com/<slug>/`
 
-## Mutation testing (slow pass)
+## Mutation testing (runs nightly)
 
 `npm run test:mutation` runs StrykerJS (`stryker.conf.json`) over the pure logic in `scripts/lib`
 (the Astro site is out of scope). Reports go to gitignored `reports/mutation/` (work from
 `mutation.json`); the sandbox is `.stryker-tmp/`. ~16½ min cold; `incremental` makes a re-run
 after a small change cheap, so prefer a plain run over `--mutate <file>` (which overwrites
 `mutation.json` with a partial score). Delete `reports/stryker-incremental.json` for a cold run
-before quoting a number. It is a slow-pass job: run it after merging, never as a commit gate.
+before quoting a number. Runs nightly on main (`klod nightly`), never before a commit or merge.
 - **Runner**: `@stryker-mutator/tap-runner`. node:test files run directly emit TAP, and the tap
   runner keeps per-test coverage at test-*file* granularity, so a mutant re-runs only the files
   that reach it. (The `command` runner can't do per-test coverage and would run the whole suite
